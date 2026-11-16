@@ -20,6 +20,7 @@ import check_footprints as cf  # noqa: E402
 KICAD_FP = cf.KICAD_FP
 LOCAL = cf.LOCAL
 BOARD_W, BOARD_H = 42.0, 28.0
+ANTENNA_DEPTH = 4.0  # mm from the -x board edge, up to just short of the module's first pad row; placeholder, see the keep-out comment below
 ORIGIN = (100.0, 100.0)  # board top-left on the KiCad sheet, mm
 
 
@@ -38,7 +39,7 @@ MAIN = {
     "U3": (24.5, 3.2, 0),
     "U4": (31.2, 21.4, 0),
     "U5": (27.4, 25.0, 0),
-    "L1": (30.4, 26.0, 0),
+    "L1": (31.6, 26.0, 0),
     "J1": (None, 14.0, 90),   # x chosen so the connector body ends at the board edge
     "D1": (27.2, 14.0, 0),
     "J2": (37.4, 24.0, 0),
@@ -87,6 +88,9 @@ def main():
         nets[name] = [(cf.find(n, "ref")[0][1], cf.find(n, "pin")[0][1]) for n in cf.find(net, "node")]
 
     board = pcbnew.BOARD()
+    # 0.15 mm default clearance: the LGA sensors and the USB-C connector have 0.5 mm pitch pads
+    board.GetDesignSettings().m_NetSettings.GetDefaultNetclass().SetClearance(mm(0.15))
+    board.GetDesignSettings().m_MinClearance = mm(0.15)
     net_items = {}
     for name in nets:
         item = pcbnew.NETINFO_ITEM(board, name)
@@ -176,8 +180,28 @@ def main():
         seg.SetWidth(mm(0.1))
         board.Add(seg)
 
+    # Antenna keep-out: no copper, vias, pours or parts over the module's antenna end, out to the board edge.
+    # The depth is a placeholder (the antenna area of the land pattern plus margin); Espressif's Hardware Design
+    # Guidelines have to confirm it, and they say test points, USB and UART traces must be far from the antenna.
+    zone = pcbnew.ZONE(board)
+    zone.SetIsRuleArea(True)
+    zone.SetLayerSet(pcbnew.LSET.AllCuMask())
+    zone.SetDoNotAllowTracks(True)
+    zone.SetDoNotAllowVias(True)
+    zone.SetDoNotAllowZoneFills(True)
+    zone.SetDoNotAllowPads(True)
+    zone.SetDoNotAllowFootprints(False)  # the module itself overlaps its own antenna end; other parts are caught by the pad rule
+    zone.SetZoneName("antenna_keepout")
+    for cx, cy in ((0.0, 0.0), (ANTENNA_DEPTH, 0.0), (ANTENNA_DEPTH, BOARD_H), (0.0, BOARD_H)):
+        zone.AppendCorner(vec(cx, cy), -1)
+    board.Add(zone)
+
     out = os.path.join(HERE, "boot_board.kicad_pcb")
     pcbnew.SaveBoard(out, board)
+    j1 = fps["J1"]
+    pads = [pcbnew.ToMM(p.GetPosition().x) for p in j1.Pads() if p.GetNumber() != "SH" and p.GetNumber() != ""]
+    body = j1.GetBoundingBox(False)
+    print(f"J1 signal pads x centre {sum(pads) / len(pads) - ORIGIN[0]:.1f}, body x {pcbnew.ToMM(body.GetX()) - ORIGIN[0]:.1f} to {pcbnew.ToMM(body.GetEnd().x) - ORIGIN[0]:.1f} (board edge {BOARD_W})")
     print(f"wrote {out}: {len(fps)} footprints, {len(nets)} nets; unplaced: {unplaced or 'none'}")
 
 

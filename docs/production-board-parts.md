@@ -112,15 +112,18 @@ Deep sleep is the sum of U4 battery Iq (4 uA typ, 5 uA max, *datasheet*), U5 Iq 
 
 `hardware/board/boot_board.py` declares every part with the pins above and writes `hardware/board/boot_board.net` (KiCad netlist) and `erc.txt`. Run it with `python hardware/board/boot_board.py` (needs `pip install skidl`). It checks the connections that matter (GPIO4 to INT2, the two I2C devices on GPIO5/6, address straps, CS lines high, charger and buck wiring, no shorts between supply nets) and SKiDL's ERC reports no warnings or errors. Footprints: U1 uses Espressif's official footprint, U4 and U5 are generated from the TI package drawings by `make_footprints.py`, the rest are stock KiCad names (see `hardware/board/footprints/README.md`). This is a net list, not yet a drawn schematic or a PCB layout.
 
-## Draft PCB placement
+## Draft PCB: placement and routing
 
-`hardware/board/make_pcb.py` (run with KiCad's own Python, which ships `pcbnew`) builds `hardware/board/boot_board.kicad_pcb` from the net list: a 42 x 28 mm rectangular outline, all 47 footprints placed, nets assigned, **nothing routed**. `check_footprints.py` first confirms every net list pin exists as a pad in its footprint (it does). The module sits at the left with its antenna end at the -x edge, the USB-C at the +x edge, the IMU toward the middle and the magnetometer at the top, away from the buck inductor and the charge input; the production test pads are on the underside.
+`hardware/board/make_pcb.py` (run with KiCad's own Python, which ships `pcbnew`) builds `boot_board.kicad_pcb` from the net list: a 42 x 28 mm rectangular outline, all 47 footprints placed, nets assigned, an antenna keep-out rule area at the -x end (4 mm deep, up to the module's first pad row; a placeholder until Espressif's guidelines give distances), `boot_board.kicad_pro` with a 0.15 mm clearance and track-width rule. `check_footprints.py` first confirms every net list pin exists as a pad in its footprint (it does). The module sits at the left with its antenna end at the -x edge, the USB-C at the +x edge with its opening facing the edge, the IMU toward the middle and the magnetometer at the top, away from the buck inductor and the charge input; the production test pads are on the underside, far from the antenna as Espressif's layout notes require for test points and USB/UART lines.
 
-KiCad's design-rule check on that file (`kicad-cli pcb drc`) gives: no shorted nets and no parts off the board; one courtyard overlap left (U5 with a neighbour); 157 unconnected items because nothing is routed; about 50 clearance flags at the fine-pitch pads of the USB-C connector and the two LGA sensors, which need project-specific rules rather than the default 0.2 mm; and silkscreen noise.
+`route_pcb.py` exports the board to Specctra DSN, runs Freerouting 2.5.0 headless (it needs Java 25; the jar and a JDK are not in the repo, see the script's docstring), imports the result and adds GND pours on both layers, writing `boot_board_routed.kicad_pcb`: 635 track segments and 50 vias, all connections routed.
 
-What this placement does **not** settle:
+KiCad's design-rule check on the routed file (`kicad-cli pcb drc`) gives no unconnected items, no shorts, no clearance or courtyard errors. What it still reports: 4 track segments narrower than 0.15 mm (pad escapes at the fine-pitch parts; many fabs need 0.127 mm or more on two layers, so check the fab's capability or move those pads' routing by hand), 3 starved thermals on GND pour connections, and silkscreen overlaps.
 
-- The USB-C footprint is Amphenol's through-hole 24-pin part, about 8 x 9 mm, so its legs would sit against the cell under the board. A low-profile SMD receptacle (with only shield tabs through the board) has to be chosen and the footprint swapped.
-- The antenna keep-out is not applied, so the module's passives and the nearby parts must be rechecked once Espressif's keep-out distances are read.
+What this does **not** settle:
+
+- It is an autorouted draft: nothing has been reviewed for signal integrity, return paths, the antenna region or the charger and buck current loops, and the router chose its own track widths. A person has to review and hand-tune it.
+- The USB-C part is a placeholder from KiCad's library, the GCT USB4105-xx-A (16-pin, USB 2.0, four through-hole shield tabs and two locating pegs). It is not IP-rated, and its tabs and pegs protrude below the board, so the cell clearance in the case has to be checked. Choose the real sealed receptacle and swap the footprint.
+- The antenna keep-out depth is a placeholder; the module datasheet only shows a figure and Espressif's Hardware Design Guidelines have to give the distances.
 - The cell connector, button and LED positions follow the case sketch loosely; the case holes in `hardware/enclosure/boot_case.scad` need to be moved to match.
-- No ground pours, no routing, no stack-up decision and no board rules yet.
+- No stack-up, impedance or controlled-RF-trace decision, and no fab rule set beyond the clearance and width above.

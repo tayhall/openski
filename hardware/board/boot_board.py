@@ -116,13 +116,12 @@ U5 = make("TPS62840DLC", "U", "OpenSki:TPS62840_DLC0008B_VSON-HR-8", [
 ], "TPS62840DLC")
 
 # ---------------------------------------------------------------- connectors and protection
-# J1: USB-C receptacle, standard USB-C pad names (footprint: Amphenol 12401548E4-2A); USB 2.0 and power only.
+# J1: USB-C receptacle, standard USB-C pad names (footprint: GCT USB4105-xx-A, 16 pin); USB 2.0 and power only.
 usbc = [("A1", "GND"), ("B12", "GND"), ("A12", "GND"), ("B1", "GND"), ("A4", "VBUS"), ("B9", "VBUS"),
         ("A9", "VBUS"), ("B4", "VBUS"), ("A5", "CC1"), ("B5", "CC2"), ("A6", "D+"), ("B6", "D+"),
         ("A7", "D-"), ("B7", "D-"), ("A8", "SBU1"), ("B8", "SBU2"), ("SH", "SHIELD")]
-usbc += [(p, "SSTX_RX") for p in ("A2", "A3", "A10", "A11", "B2", "B3", "B10", "B11")]
-J1 = make("USB_C_USB2", "J", "Connector_USB:USB_C_Receptacle_Amphenol_12401548E4-2A",
-          [(n, f, "nc" if f in ("SBU1", "SBU2", "SSTX_RX") else "pass") for n, f in usbc], "USB-C")
+J1 = make("USB_C_USB2", "J", "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
+          [(n, f, "nc" if f in ("SBU1", "SBU2") else "pass") for n, f in usbc], "USB-C")
 # D1: USBLC6-2SC6 (SOT-23-6) pinout: 1 IO1, 2 GND, 3 IO2, 4 IO2, 5 VBUS, 6 IO1. Verify against the part's datasheet.
 D1 = make("USBLC6-2SC6", "D", "Package_TO_SOT_SMD:SOT-23-6", [
     (1, "IO1", "pass"), (2, "GND", "pwr"), (3, "IO2", "pass"), (4, "IO2", "pass"), (5, "VBUS", "pwr"),
