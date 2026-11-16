@@ -2,14 +2,14 @@
 
 Input to the schematic for the design in [the spec](superpowers/specs/2026-11-15-production-board-design.md). Draft, not released: nothing here has been drawn, laid out or built.
 
-**How this was checked.** Figures marked *datasheet* were read from the manufacturer's datasheet text (BQ25185 SLUSF65B, TPS62840 SLVSEC6D, LIS3MDL DS9463 rev 7, ESP32-S3-MINI-1 v1.7 HTML). Figures marked *derived* are my arithmetic from datasheet numbers. Anything marked *open* has not been read and must not be drawn from memory. Pins and I2C addresses were checked against this repo's firmware.
+**How this was checked.** Figures marked *datasheet* were read from the manufacturer's datasheet text (BQ25185 SLUSF65B, TPS62840 SLVSEC6D, LIS3MDL DS9463 rev 7, LSM6DSOX DS12814 rev 4, ESP32-S3-MINI-1 v1.7). Figures marked *derived* are my arithmetic from datasheet numbers. Anything marked *open* has not been read and must not be drawn from memory. Pins and I2C addresses were checked against this repo's firmware.
 
 ## Parts
 
 | Ref | Part | Role | Status |
 |---|---|---|---|
 | U1 | Espressif ESP32-S3-MINI-1-N8 | MCU, BLE, Wi-Fi, onboard antenna. 15.4 x 20.5 x 2.4 mm, 8 MB flash, no PSRAM (*datasheet*) | Pins confirmed (below). **Open:** antenna keep-out distances (the module datasheet defers to Espressif's Hardware Design Guidelines), land pattern dimensions, the FCC ID and CE report for this revision |
-| U2 | ST LSM6DSOX | Accelerometer and gyro, wake-on-motion; I2C 0x6A with SDO/SA0 low | **Open: the LGA-14L pin table.** ST's site blocked automated download. Do not reuse the KiCad `LSM6DSM` symbol until the table is read and compared |
+| U2 | ST LSM6DSOX | Accelerometer and gyro, wake-on-motion; I2C 0x6A with SDO/SA0 low. LGA-14L, 2.5 x 3.0 x 0.83 mm (*datasheet*) | Pins confirmed (below); **open:** the land pattern from the package drawing |
 | U3 | ST LIS3MDL | Magnetometer; I2C 0x1C with SDO/SA1 low | Pins confirmed (below) |
 | U4 | TI BQ25185 | 1S charger, power path, NTC input; 10-pin WSON, package DLH | Pins and values confirmed (below); **open:** package size and land pattern |
 | U5 | TI TPS62840DLC | 3.3 V buck, 60 nA typ Iq, 8-pin SON | Pins and values confirmed (below); **open:** 3.3 V resistor needs a visual check (below) |
@@ -37,6 +37,10 @@ Input to the schematic for the design in [the spec](superpowers/specs/2026-11-15
 | GND | | 1, 2, 42, 43, 46 to 65 |
 
 Strapping (*datasheet* Table 4-1): GPIO0 weak pull-up (default 1); GPIO3 floating with no internal pull, so leave it unconnected; GPIO45 and GPIO46 weak pull-down. GPIO0 and GPIO46 select boot mode. EN: 10 kohm to 3V3 with 1 uF to GND (the datasheet summary states this; confirm against the module reference schematic).
+
+## U2 LSM6DSOX pins, mode 1 (*datasheet* DS12814 Table 1)
+
+1 SDO/SA0 (GND for 0x6A); 2 SDx (connect to VDDIO or GND: GND); 3 SCx (connect to VDDIO or GND: GND); 4 INT1 (unused, leave open); 5 VDDIO; 6 GND; 7 GND; 8 VDD; 9 INT2 (to GPIO4, the wake interrupt); 10 OCS_Aux (leave unconnected); 11 SDO_Aux (connect to VDDIO or leave unconnected: leave unconnected); 12 CS (tie to VDDIO: I2C mode); 13 SCL; 14 SDA. Decoupling: 100 nF ceramic on VDD and on VDDIO, close to the pins. These match the pin numbering I expected from the LSM6DSM family, but the KiCad `LSM6DSM` symbol still names pins differently, so draw U2 from this table.
 
 ## U3 LIS3MDL pins (*datasheet* Table 1)
 
@@ -92,7 +96,7 @@ I2C pull-ups SDA/SCL to 3V3: 4.7 kohm (standard practice, not from a datasheet).
 | BATT_ADC / BATT_EN | divider midpoint to GPIO2, divider bottom to GPIO1 |
 | LED, BTN | GPIO48, GPIO0 |
 | USB_DP / USB_DN | J1, ESD array, GPIO20 / GPIO19 |
-| Address straps | U2 SDO/SA0 to GND (0x6A, check pin number once the table is read), U3 SDO/SA1 to GND (0x1C) |
+| Address straps | U2 pin 1 SDO/SA0 to GND (0x6A), U3 pin 9 SDO/SA1 to GND (0x1C) |
 
 ## Power budget (unmeasured)
 
@@ -100,8 +104,7 @@ Deep sleep is the sum of U4 battery Iq (4 uA typ, 5 uA max, *datasheet*), U5 Iq 
 
 ## Open points that block release
 
-1. Read the LSM6DSOX pin table (ST DS13099) and draw U2 from it.
-2. Check the TPS62840 3.3 V resistor row visually.
-3. Decide the TS network: confirm the cell NTC, whether the hot trip needs compensating, and what a very hot NTC does to the factory-mode input.
-4. Antenna keep-out and land pattern from Espressif's design guidelines; the certificate for the exact revision.
-5. Pick a real cell with transport and safety reports, and the USB-C and ESD parts.
+1. Check the TPS62840 3.3 V resistor row visually.
+2. Decide the TS network: confirm the cell NTC, whether the hot trip needs compensating, and what a very hot NTC does to the factory-mode input.
+3. Antenna keep-out distances and the land pattern from Espressif's Hardware Design Guidelines (the module datasheet only shows a figure and defers to them), and the certificate for the exact revision.
+4. Pick a real cell with transport and safety reports, and the USB-C and ESD parts.
