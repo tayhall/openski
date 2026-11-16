@@ -111,3 +111,16 @@ Deep sleep is the sum of U4 battery Iq (4 uA typ, 5 uA max, *datasheet*), U5 Iq 
 ## Generated net list
 
 `hardware/board/boot_board.py` declares every part with the pins above and writes `hardware/board/boot_board.net` (KiCad netlist) and `erc.txt`. Run it with `python hardware/board/boot_board.py` (needs `pip install skidl`). It checks the connections that matter (GPIO4 to INT2, the two I2C devices on GPIO5/6, address straps, CS lines high, charger and buck wiring, no shorts between supply nets) and SKiDL's ERC reports no warnings or errors. Footprints: U1 uses Espressif's official footprint, U4 and U5 are generated from the TI package drawings by `make_footprints.py`, the rest are stock KiCad names (see `hardware/board/footprints/README.md`). This is a net list, not yet a drawn schematic or a PCB layout.
+
+## Draft PCB placement
+
+`hardware/board/make_pcb.py` (run with KiCad's own Python, which ships `pcbnew`) builds `hardware/board/boot_board.kicad_pcb` from the net list: a 42 x 28 mm rectangular outline, all 47 footprints placed, nets assigned, **nothing routed**. `check_footprints.py` first confirms every net list pin exists as a pad in its footprint (it does). The module sits at the left with its antenna end at the -x edge, the USB-C at the +x edge, the IMU toward the middle and the magnetometer at the top, away from the buck inductor and the charge input; the production test pads are on the underside.
+
+KiCad's design-rule check on that file (`kicad-cli pcb drc`) gives: no shorted nets and no parts off the board; one courtyard overlap left (U5 with a neighbour); 157 unconnected items because nothing is routed; about 50 clearance flags at the fine-pitch pads of the USB-C connector and the two LGA sensors, which need project-specific rules rather than the default 0.2 mm; and silkscreen noise.
+
+What this placement does **not** settle:
+
+- The USB-C footprint is Amphenol's through-hole 24-pin part, about 8 x 9 mm, so its legs would sit against the cell under the board. A low-profile SMD receptacle (with only shield tabs through the board) has to be chosen and the footprint swapped.
+- The antenna keep-out is not applied, so the module's passives and the nearby parts must be rechecked once Espressif's keep-out distances are read.
+- The cell connector, button and LED positions follow the case sketch loosely; the case holes in `hardware/enclosure/boot_case.scad` need to be moved to match.
+- No ground pours, no routing, no stack-up decision and no board rules yet.

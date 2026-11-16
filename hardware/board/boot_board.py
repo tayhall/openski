@@ -11,6 +11,7 @@ OpenSki:BQ25185_* and OpenSki:TPS62840_* are written by make_footprints.py from 
 stock KiCad library names. Library paths are in fp-lib-table. Nothing here has been laid out or built.
 """
 import os
+import re
 import sys
 
 # SKiDL warns when it cannot find KiCad libraries; this script does not use them.
@@ -325,4 +326,6 @@ if __name__ == "__main__":
             sys.stderr = old
     generate_netlist(file_=os.path.join(HERE, "boot_board.net"))
     net_text = open(os.path.join(HERE, "boot_board.net"), encoding="utf-8").read()
-    print(f"checks passed; {net_text.count('(comp')} parts, {net_text.count('(net')} nets; ERC log: {erc_path}")
+    n_parts = len(re.findall(r'\(comp\s', net_text))
+    n_nets = len(re.findall(r'\(net\s+\(code', net_text))
+    print(f"checks passed; {n_parts} parts, {n_nets} nets; ERC log: {erc_path}")

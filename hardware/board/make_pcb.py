@@ -1,0 +1,185 @@
+"""Builds boot_board.kicad_pcb from boot_board.net: outline, footprints placed, nets assigned. No routing.
+
+Run with KiCad's Python (it ships pcbnew):
+  "%LOCALAPPDATA%\\Programs\\KiCad\\10.0\\bin\\python.exe" hardware/board/make_pcb.py
+
+Board: 42 x 28 mm, long axis x (up the leg), module at the left with its antenna at the -x edge. Placement is a
+starting point chosen from the design rules in docs/superpowers/specs/2026-11-15-production-board-design.md
+(IMU near the centre, magnetometer far from the buck inductor and the charge input). It has not been reviewed
+against the antenna keep-out, which still has to be taken from Espressif's Hardware Design Guidelines.
+"""
+import os
+import sys
+
+import pcbnew
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import check_footprints as cf  # noqa: E402
+
+KICAD_FP = cf.KICAD_FP
+LOCAL = cf.LOCAL
+BOARD_W, BOARD_H = 42.0, 28.0
+ORIGIN = (100.0, 100.0)  # board top-left on the KiCad sheet, mm
+
+
+def mm(v):
+    return pcbnew.FromMM(v)
+
+
+def vec(x, y):
+    return pcbnew.VECTOR2I(mm(ORIGIN[0] + x), mm(ORIGIN[1] + y))
+
+
+# Desired positions (x, y, rotation degrees) for the main parts; passives follow their anchor.
+MAIN = {
+    "U1": (11.5, 14.0, 90),
+    "U2": (28.0, 8.5, 0),
+    "U3": (24.5, 3.2, 0),
+    "U4": (31.2, 21.4, 0),
+    "U5": (27.4, 25.0, 0),
+    "L1": (30.4, 26.0, 0),
+    "J1": (None, 14.0, 90),   # x chosen so the connector body ends at the board edge
+    "D1": (27.2, 14.0, 0),
+    "J2": (37.4, 24.0, 0),
+    "SW1": (19.2, 25.5, 0),
+    "D2": (11.4, 25.8, 0),
+}
+# Which main part each passive sits beside
+ANCHOR = {
+    "C1": "U4", "C2": "U4", "C3": "U4", "C4": "U5", "C5": "U5", "C6": "U1", "C7": "U1", "C8": "U1", "C9": "U1",
+    "C10": "U2", "C11": "U2", "C12": "U3", "C13": "U3", "C14": "U3",
+    "R1": "J1", "R2": "J1", "R3": "U4", "R4": "U4", "R5": "U5", "R6": "U1", "R7": "U1", "R8": "D2",
+    "R9": "U1", "R10": "U1", "R11": "U2", "R12": "U2",
+}
+# Spots just outside the module footprint for its passives, then a ring search around each anchor
+HINT = {"C6": (22.8, 11.0), "C7": (22.8, 13.0), "C8": (22.8, 15.0), "C9": (22.8, 17.0), "R6": (22.8, 9.0),
+        "R7": (22.8, 19.0), "R9": (22.8, 21.0), "R10": (22.8, 7.0)}
+
+
+def load_footprint(fp_id):
+    lib, _, name = fp_id.partition(":")
+    folder = LOCAL.get(lib, os.path.join(KICAD_FP, lib + ".pretty"))
+    return pcbnew.FootprintLoad(folder, name)
+
+
+def bbox_mm(fp):
+    b = fp.GetBoundingBox(False)
+    return b
+
+
+def overlaps(box, placed, margin):
+    probe = pcbnew.BOX2I(box.GetPosition(), box.GetSize())
+    probe.Inflate(mm(margin))
+    return any(probe.Intersects(p) for p in placed)
+
+
+def main():
+    tree = cf.parse(open(os.path.join(HERE, "boot_board.net"), encoding="utf-8").read())[0]
+    comps = cf.find(cf.find(tree, "components")[0], "comp")
+    info = {}
+    for c in comps:
+        ref = cf.find(c, "ref")[0][1]
+        info[ref] = {"fp": cf.find(c, "footprint")[0][1], "value": cf.find(c, "value")[0][1]}
+    nets = {}
+    for net in cf.find(cf.find(tree, "nets")[0], "net"):
+        name = cf.find(net, "name")[0][1]
+        nets[name] = [(cf.find(n, "ref")[0][1], cf.find(n, "pin")[0][1]) for n in cf.find(net, "node")]
+
+    board = pcbnew.BOARD()
+    net_items = {}
+    for name in nets:
+        item = pcbnew.NETINFO_ITEM(board, name)
+        board.Add(item)
+        net_items[name] = item
+
+    fps, order = {}, []
+    for ref, d in info.items():
+        fp = load_footprint(d["fp"])
+        if fp is None:
+            sys.exit(f"cannot load footprint {d['fp']} for {ref}")
+        fp.SetReference(ref)
+        fp.SetValue(d["value"])
+        board.Add(fp)
+        fps[ref] = fp
+    for name, pins in nets.items():
+        for ref, pin in pins:
+            for pad in fps[ref].Pads():
+                if pad.GetNumber() == pin:
+                    pad.SetNet(net_items[name])
+
+    placed_boxes = []
+
+    def put(ref, x, y, rot=0):
+        fp = fps[ref]
+        fp.SetOrientationDegrees(rot)
+        fp.SetPosition(vec(x, y))
+        placed_boxes.append(fp.GetBoundingBox(False))
+
+    for ref in ("U1", "J1", "U4", "U5", "U2", "U3", "J2", "D1", "L1", "SW1", "D2"):
+        x, y, rot = MAIN[ref]
+        if ref == "J1":
+            fps[ref].SetOrientationDegrees(rot)
+            fps[ref].SetPosition(vec(30.0, y))
+            box = fps[ref].GetBoundingBox(False)
+            # slide so the connector body's right edge sits on the board edge
+            dx = (ORIGIN[0] + BOARD_W) - pcbnew.ToMM(box.GetEnd().x)
+            x = 30.0 + dx
+            MAIN[ref] = (x, y, rot)  # passives of the connector anchor on its final position
+        put(ref, x, y, rot)
+
+    inside = pcbnew.BOX2I(vec(0.4, 0.4), pcbnew.VECTOR2I(mm(BOARD_W - 0.8), mm(BOARD_H - 0.8)))
+    unplaced = []
+    for ref in info:
+        if ref in MAIN or ref.startswith("TP"):
+            continue
+        ax, ay, _ = MAIN[ANCHOR[ref]]
+        tx, ty = HINT.get(ref, (ax, ay))
+        fp = fps[ref]
+        fp.SetOrientationDegrees(0)
+        done = False
+        for ring in range(0, 40):
+            r = 0.4 * ring
+            for k in range(0, 24 if ring else 1):
+                import math
+                a = 2 * math.pi * k / 24
+                x, y = tx + r * math.cos(a), ty + r * math.sin(a)
+                fp.SetPosition(vec(x, y))
+                box = fp.GetBoundingBox(False)
+                if not inside.Contains(box.GetPosition()) or not inside.Contains(box.GetEnd()):
+                    continue
+                if overlaps(box, placed_boxes, 0.25):
+                    continue
+                placed_boxes.append(box)
+                done = True
+                break
+            if done:
+                break
+        if not done:
+            unplaced.append(ref)
+
+    # Production test pads on the underside (the cell is fitted after the jig test), two rows of five
+    tps = sorted((r for r in info if r.startswith("TP")), key=lambda r: int(r[2:]))
+    for i, ref in enumerate(tps):
+        fp = fps[ref]
+        fp.SetPosition(vec(22.5 + 2.4 * (i % 5), 4.8 + 2.6 * (i // 5)))
+        fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+
+    # Board outline
+    corners = [(0, 0), (BOARD_W, 0), (BOARD_W, BOARD_H), (0, BOARD_H)]
+    for i in range(4):
+        seg = pcbnew.PCB_SHAPE(board)
+        seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        seg.SetLayer(pcbnew.Edge_Cuts)
+        seg.SetStart(vec(*corners[i]))
+        seg.SetEnd(vec(*corners[(i + 1) % 4]))
+        seg.SetWidth(mm(0.1))
+        board.Add(seg)
+
+    out = os.path.join(HERE, "boot_board.kicad_pcb")
+    pcbnew.SaveBoard(out, board)
+    print(f"wrote {out}: {len(fps)} footprints, {len(nets)} nets; unplaced: {unplaced or 'none'}")
+
+
+if __name__ == "__main__":
+    main()
