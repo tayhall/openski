@@ -108,3 +108,7 @@ Deep sleep is the sum of U4 battery Iq (4 uA typ, 5 uA max, *datasheet*), U5 Iq 
 2. Decide the TS network: confirm the cell NTC, whether the hot trip needs compensating, and what a very hot NTC does to the factory-mode input.
 3. Antenna keep-out distances and the land pattern from Espressif's Hardware Design Guidelines (the module datasheet only shows a figure and defers to them), and the certificate for the exact revision.
 4. Pick a real cell with transport and safety reports, and the USB-C and ESD parts.
+
+## Generated net list
+
+`hardware/board/boot_board.py` declares every part with the pins above and writes `hardware/board/boot_board.net` (KiCad netlist) and `erc.txt`. Run it with `python hardware/board/boot_board.py` (needs `pip install skidl`). It checks the connections that matter (GPIO4 to INT2, the two I2C devices on GPIO5/6, address straps, CS lines high, charger and buck wiring, no shorts between supply nets) and SKiDL's ERC reports no warnings or errors. Footprints named `OpenSki:...` (U1, U4, U5) are placeholders that still have to be drawn from the land patterns; the rest are stock KiCad names. This is a net list, not yet a drawn schematic or a PCB layout.
