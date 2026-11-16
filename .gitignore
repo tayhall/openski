@@ -27,3 +27,7 @@ __pycache__/
 
 # Vendor datasheets are kept locally, not redistributed
 hardware/datasheets/*.pdf
+
+# KiCad per-user project state
+*.kicad_prl
+hardware/board/fp-info-cache
