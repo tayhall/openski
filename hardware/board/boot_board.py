@@ -6,8 +6,9 @@ Every part is declared here with explicit pins, so no KiCad symbol library is ne
 
 Run:  python hardware/board/boot_board.py     (writes boot_board.net and erc.txt next to this file)
 
-Draft. Footprints named "OpenSki:..." are placeholders that still have to be drawn from the manufacturers' land
-patterns; every other footprint is a stock KiCad 10 library name. Nothing here has been laid out or built.
+Draft. Footprints: Espressif:ESP32-S3-MINI-1 is Espressif's official one (CC-BY-SA 4.0, see footprints/README.md);
+OpenSki:BQ25185_* and OpenSki:TPS62840_* are written by make_footprints.py from the TI package drawings; the rest are
+stock KiCad library names. Library paths are in fp-lib-table. Nothing here has been laid out or built.
 """
 import os
 import sys
@@ -84,7 +85,7 @@ for num, nm in gpio_pin.items():
     esp_pins.append((num, nm, "io" if num in used_io else "nc"))
 for g in [1, 2, 42, 43] + list(range(46, 66)):
     esp_pins.append((g, "GND", "pwr"))
-U1 = make("ESP32-S3-MINI-1-N8", "U", "OpenSki:ESP32-S3-MINI-1", esp_pins, "ESP32-S3-MINI-1-N8")
+U1 = make("ESP32-S3-MINI-1-N8", "U", "Espressif:ESP32-S3-MINI-1", esp_pins, "ESP32-S3-MINI-1-N8")
 
 # ---------------------------------------------------------------- U2 LSM6DSOX, mode 1 (DS12814 Table 1)
 U2 = make("LSM6DSOX", "U", "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y", [
@@ -101,13 +102,14 @@ U3 = make("LIS3MDL", "U", "Package_LGA:LGA-12_2x2mm_P0.5mm", [
 ], "LIS3MDL")
 
 # ---------------------------------------------------------------- U4 BQ25185 (SLUSF65B pin table, DLH 10-pin WSON)
-U4 = make("BQ25185", "U", "OpenSki:BQ25185_DLH_WSON-10", [
+U4 = make("BQ25185", "U", "OpenSki:BQ25185_DLH0010A_WSON-10", [
     (1, "SYS", "out"), (2, "BAT", "io"), (3, "STAT2", "nc"), (4, "CE", "in"), (5, "GND", "pwr"),
     (6, "TS/MR", "io"), (7, "ILIM/VSET", "pass"), (8, "ISET", "pass"), (9, "STAT1", "nc"), (10, "IN", "pwr"),
+    (11, "EP", "pwr"),  # exposed thermal pad, tied to GND
 ], "BQ25185")
 
 # ---------------------------------------------------------------- U5 TPS62840DLC (SLVSEC6D pin table)
-U5 = make("TPS62840DLC", "U", "OpenSki:TPS62840_DLC_SON-8", [
+U5 = make("TPS62840DLC", "U", "OpenSki:TPS62840_DLC0008B_VSON-HR-8", [
     (1, "GND", "pwr"), (2, "VIN", "pwr"), (3, "MODE", "in"), (4, "EN", "in"), (5, "VSET", "pass"),
     (6, "STOP", "in"), (7, "SW", "out"), (8, "VOS", "in"),
 ], "TPS62840DLC")
@@ -158,6 +160,7 @@ U4["IN"] += VBUS
 U4["BAT"] += VBAT
 U4["SYS"] += SYS
 U4["GND"] += GND
+U4["EP"] += GND
 U4["CE"] += GND                       # charging enabled (active low)
 U4["TS/MR"] += NTC
 U4["ISET"] += ISET
@@ -294,6 +297,7 @@ def check():
     same_net(U3["CS"], U3["Vdd_IO"], "LIS3MDL CS high (I2C mode)")
     same_net(U5["MODE"], U5["GND"], "TPS62840 MODE terminated low")
     same_net(U4["CE"], U4["GND"], "BQ25185 CE low (charging enabled)")
+    same_net(U4["EP"], U4["GND"], "BQ25185 exposed pad to GND")
     # No supply short: distinct supply nets must not share a pin
     supplies = [VBUS, VBAT, SYS, V3V3, GND]
     for i, a_net in enumerate(supplies):

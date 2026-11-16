@@ -2,7 +2,7 @@
   (version "D")
   (design
     (source "boot_board.py")
-    (date "11/16/2026 07:01 AM")
+    (date "11/16/2026 07:09 AM")
     (tool "SKiDL (3.0.0)")
     (sheet
       (number 1)
@@ -55,9 +55,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "JoxJRdk4JE")
+          (name "SKiDL Tag") "579k3GqC5l")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_1uF"))
@@ -65,7 +65,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "1479820a-45ff-5cd9-b29a-3981dae83636"))
+      (tstamps "c4067bc4-62a2-5434-a758-d5fba231e5a2"))
     (comp
       (ref "C10")
       (value "100nF")
@@ -79,9 +79,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "n8Os7pN2dB")
+          (name "SKiDL Tag") "T82rCOfKnE")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_100nF"))
@@ -89,7 +89,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "7ef63f12-e305-533b-8c7b-83b7bb13da4c"))
+      (tstamps "18666133-c28e-5537-b20a-f892c022c48e"))
     (comp
       (ref "C11")
       (value "100nF")
@@ -103,9 +103,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "kRIE3Mo_tf")
+          (name "SKiDL Tag") "ZPGO7mp4_C")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_100nF"))
@@ -113,7 +113,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "2c89ff57-ef68-5606-a571-d857993d389c"))
+      (tstamps "1a993b79-743d-5997-b41e-793e9d86d931"))
     (comp
       (ref "C12")
       (value "100nF")
@@ -127,9 +127,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "lBkZa9pGqj")
+          (name "SKiDL Tag") "aPDxek3T2S")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_100nF"))
@@ -137,7 +137,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "dca0fddc-a36c-54a0-94bc-1ad35fcea1e0"))
+      (tstamps "1c56924c-3881-554c-80c9-d87c282359e0"))
     (comp
       (ref "C13")
       (value "100nF")
@@ -151,9 +151,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "Brd3d9iRrA")
+          (name "SKiDL Tag") "RG8RfYlpJr")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_100nF"))
@@ -161,7 +161,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "271c60b8-861b-56f6-9e98-f5f90c2d68b2"))
+      (tstamps "8492a83f-6f3b-5593-afe0-7e1548bc1196"))
     (comp
       (ref "C14")
       (value "1uF")
@@ -175,9 +175,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "9MipRmESit")
+          (name "SKiDL Tag") "Igb5TTSt80")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_1uF"))
@@ -185,7 +185,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "2956a460-c152-5c1f-bff5-16cc804a49a7"))
+      (tstamps "dcaad6bb-2e82-5e3e-aebe-4bebd3a17f52"))
     (comp
       (ref "C2")
       (value "10uF")
@@ -199,9 +199,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "10bx5QOWx_")
+          (name "SKiDL Tag") "cuVQBaCCSo")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_10uF"))
@@ -209,7 +209,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "2abc14cd-8efe-5de1-b7e6-d95fed3d70bd"))
+      (tstamps "07610165-590f-5d2d-976b-10e0013b7000"))
     (comp
       (ref "C3")
       (value "1uF")
@@ -223,9 +223,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "cIZ_kNuIps")
+          (name "SKiDL Tag") "x1mOJ9Ye4b")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_1uF"))
@@ -233,7 +233,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "8b51b32f-1433-5b97-a1ea-4a29fab6530c"))
+      (tstamps "599e40c4-c098-594f-ae04-d05e8a1c7f38"))
     (comp
       (ref "C4")
       (value "4.7uF")
@@ -247,9 +247,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "RepXiq73zU")
+          (name "SKiDL Tag") "nFeXkgThhK")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_4.7uF"))
@@ -257,7 +257,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "e8d5bcf4-de52-52c4-bc14-4c1d99b4345f"))
+      (tstamps "4f79ec1c-3ca8-5698-8428-49286195f476"))
     (comp
       (ref "C5")
       (value "10uF")
@@ -271,9 +271,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "9CUiruuOfD")
+          (name "SKiDL Tag") "1ZwjrJ9kzV")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_10uF"))
@@ -281,7 +281,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "3061a433-2428-5048-9329-2d3d34753e7b"))
+      (tstamps "8f59767b-7a72-5ef7-bd7f-79620fb55ac9"))
     (comp
       (ref "C6")
       (value "1uF")
@@ -295,9 +295,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "jmgUTpONqv")
+          (name "SKiDL Tag") "FuLdflK0_x")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_1uF"))
@@ -305,7 +305,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "320d1ce2-86a4-5a2e-bd59-99558b8f3685"))
+      (tstamps "1fd8c606-04ee-59b1-9892-01e38fb42112"))
     (comp
       (ref "C7")
       (value "10uF")
@@ -319,9 +319,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "1WFOCzkUDB")
+          (name "SKiDL Tag") "I4WTapuHja")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_10uF"))
@@ -329,7 +329,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "d6b284f8-7fc5-5957-8004-7f351cc50c16"))
+      (tstamps "987bad48-2522-54e5-bea8-9705e499107c"))
     (comp
       (ref "C8")
       (value "100nF")
@@ -343,9 +343,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "NlbcFHJhgH")
+          (name "SKiDL Tag") "fofZVoyksN")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_100nF"))
@@ -353,7 +353,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "46f59ae6-81d1-548c-87a3-f018f1e8ac64"))
+      (tstamps "b51a70f4-5512-5d09-8d59-db42528f0ada"))
     (comp
       (ref "C9")
       (value "100nF")
@@ -367,9 +367,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "yw0o_T_CFA")
+          (name "SKiDL Tag") "y5BVfJHRYN")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "C_100nF"))
@@ -377,7 +377,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "f3297ce9-3965-5b7d-9362-7100d1639810"))
+      (tstamps "b76bbfd5-06c7-5d0d-8456-05b785c1a8f5"))
     (comp
       (ref "D1")
       (value "USBLC6-2SC6")
@@ -391,9 +391,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "3i_H2Q519f")
+          (name "SKiDL Tag") "mhpde8VsLJ")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "USBLC6-2SC6"))
@@ -401,7 +401,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "6ed439f8-7c56-52c4-bf9c-8d15656dfb3e"))
+      (tstamps "f66cc14e-ce5d-590a-8341-af52d5d5f669"))
     (comp
       (ref "D2")
       (value "LED")
@@ -415,9 +415,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "FJSm0MQo_K")
+          (name "SKiDL Tag") "XTAsRaa473")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "LED"))
@@ -425,7 +425,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "4d8b8ddb-3b43-5a28-8dd3-4ecac72d60a3"))
+      (tstamps "023a41a2-a74c-5b63-884a-2e97337d1ab3"))
     (comp
       (ref "J1")
       (value "USB-C")
@@ -439,9 +439,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "xXLKHHsx3f")
+          (name "SKiDL Tag") "pckYp7mchZ")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "USB_C_USB2"))
@@ -449,7 +449,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "8808ab8b-ee03-5299-acb1-c733020dd133"))
+      (tstamps "a30b4e82-cc5e-5695-a600-673d6754a5c0"))
     (comp
       (ref "J2")
       (value "1S LiPo + NTC")
@@ -463,9 +463,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "L2_zJVYtRi")
+          (name "SKiDL Tag") "jiiIp9nT0r")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "Battery_1S_NTC"))
@@ -473,7 +473,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "794203ff-72ba-54f1-bee1-fe4ccdb801b9"))
+      (tstamps "626032ae-a1c1-52bc-958b-40f95dd51709"))
     (comp
       (ref "L1")
       (value "2.2uH")
@@ -487,9 +487,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "4ueyZXoHAN")
+          (name "SKiDL Tag") "8qMFoTmr8w")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "L"))
@@ -497,7 +497,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "0aab1282-2485-5368-8a40-a3c7476f894b"))
+      (tstamps "f7808401-5a89-51ef-9c3a-5d7460dd8db4"))
     (comp
       (ref "R1")
       (value "5.1k")
@@ -511,9 +511,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "oijh_wCLnL")
+          (name "SKiDL Tag") "c_IKSjrXkD")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_5.1k"))
@@ -521,7 +521,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "9d5a2815-c7b3-5cab-bb8f-6b081d992bf5"))
+      (tstamps "32ac0774-6db6-5ab3-93a7-42286a0263eb"))
     (comp
       (ref "R10")
       (value "100k")
@@ -535,9 +535,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "q1heUROpJ5")
+          (name "SKiDL Tag") "fIJb0nfhqm")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_100k"))
@@ -545,7 +545,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "634426b0-f42b-5024-aded-e713b43dc56e"))
+      (tstamps "bdc1edc1-0151-5e1d-88ba-30a4349b2fcf"))
     (comp
       (ref "R11")
       (value "4.7k")
@@ -559,9 +559,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "W6hGhAbwjD")
+          (name "SKiDL Tag") "V6V4Ks9vAw")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_4.7k"))
@@ -569,7 +569,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "ed905f5f-46ff-5b31-a415-b85abaa2cd0d"))
+      (tstamps "082c9ddf-835e-5141-9cbd-918764b1df95"))
     (comp
       (ref "R12")
       (value "4.7k")
@@ -583,9 +583,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "4E9P9gt0wW")
+          (name "SKiDL Tag") "z7oRqAPZf0")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_4.7k"))
@@ -593,7 +593,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "abade0eb-1181-5ed0-9626-3a0fa70a2dd9"))
+      (tstamps "02810c5a-16b2-5195-ba98-50d7f482a29d"))
     (comp
       (ref "R2")
       (value "5.1k")
@@ -607,9 +607,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "SncDl4qcIZ")
+          (name "SKiDL Tag") "63WdBnj8EB")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_5.1k"))
@@ -617,7 +617,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "4f1793d6-fe0d-5a67-9dfc-f2e865b7d0b3"))
+      (tstamps "3021dad4-c6ff-5ebd-b79b-5b124823948a"))
     (comp
       (ref "R3")
       (value "1.2k")
@@ -631,9 +631,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "ZwsrbfCh0E")
+          (name "SKiDL Tag") "jH84cqedEz")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_1.2k"))
@@ -641,7 +641,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "322e6540-0779-56c0-9124-05bc1f0ceba8"))
+      (tstamps "cfd9db5a-018e-5736-85ef-05114d38f86b"))
     (comp
       (ref "R4")
       (value "18k")
@@ -655,9 +655,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "5DPfJYlvWR")
+          (name "SKiDL Tag") "Zhirpv5X7D")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_18k"))
@@ -665,7 +665,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "e9f44913-c1fa-5daf-ab1b-6e209b9d40d1"))
+      (tstamps "d655268a-b027-5502-b9be-c5fe922f4e5e"))
     (comp
       (ref "R5")
       (value "267k")
@@ -679,9 +679,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "0WYz9ut_mZ")
+          (name "SKiDL Tag") "006XFIqDtg")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_267k"))
@@ -689,7 +689,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "bf38acd8-21fe-5f7b-b887-b34f7eec73ae"))
+      (tstamps "ae8dea11-3dde-52dc-bd75-e63038cea425"))
     (comp
       (ref "R6")
       (value "10k")
@@ -703,9 +703,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "8c63ZbdQTO")
+          (name "SKiDL Tag") "7bk6amXhiA")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_10k"))
@@ -713,7 +713,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "c8944b54-3154-5a10-a7ff-4e24be4df065"))
+      (tstamps "cbe50bde-fdf1-5fa8-b9af-afba60f6d1e6"))
     (comp
       (ref "R7")
       (value "10k")
@@ -727,9 +727,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "xNsnokvlwa")
+          (name "SKiDL Tag") "iqBXsntJWG")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_10k"))
@@ -737,7 +737,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "d997d7b8-612b-533a-b077-b06768c35680"))
+      (tstamps "43603ad7-5058-5d7b-b2c2-4b0d7f1f4502"))
     (comp
       (ref "R8")
       (value "1k")
@@ -751,9 +751,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "hh2Q_rfnms")
+          (name "SKiDL Tag") "hCguf8jaoi")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_1k"))
@@ -761,7 +761,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "4246a3d8-38bc-5128-bd80-3f7891e3008c"))
+      (tstamps "39674ac5-3e37-525e-8382-aae31536b562"))
     (comp
       (ref "R9")
       (value "100k")
@@ -775,9 +775,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "4bEmHyXQpH")
+          (name "SKiDL Tag") "Foviajx_as")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "R_100k"))
@@ -785,7 +785,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "0ca1b22b-135c-5597-b2a7-368052de1d45"))
+      (tstamps "b2e02628-adee-5c1e-8984-e54aab0a8ae0"))
     (comp
       (ref "SW1")
       (value "SW_Push")
@@ -799,9 +799,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "Jpg6TP7xaW")
+          (name "SKiDL Tag") "F6kDBQgvhG")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "SW_Push"))
@@ -809,7 +809,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "89f69fec-c49c-5479-83c8-d8aa5b477644"))
+      (tstamps "f474056f-264c-5593-b1b2-43f847e6cd62"))
     (comp
       (ref "TP1")
       (value "TP_3V3")
@@ -823,9 +823,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "5I0XThGzhg")
+          (name "SKiDL Tag") "H_2JkODn8i")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -833,7 +833,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "3068e41b-d368-5255-a9c1-d87ca1320f8c"))
+      (tstamps "81bd9a93-093b-5f52-b32d-3b98cd88f2a6"))
     (comp
       (ref "TP10")
       (value "TP_BTN")
@@ -847,9 +847,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "fQn_DOqDS5")
+          (name "SKiDL Tag") "j13wzhVeMr")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -857,7 +857,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "4a7d3a96-a00a-5c48-9938-b64dce70964e"))
+      (tstamps "7a971dc9-ba52-59cb-9439-215821f0bee1"))
     (comp
       (ref "TP2")
       (value "TP_GND")
@@ -871,9 +871,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "qyVBaHYxkw")
+          (name "SKiDL Tag") "6yQQs1y8Sy")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -881,7 +881,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "63c723d3-6a5d-53a2-b28b-7e62323d2ee3"))
+      (tstamps "c11ad693-99dc-55a5-9aac-03bcd3f864b8"))
     (comp
       (ref "TP3")
       (value "TP_VBAT")
@@ -895,9 +895,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "KvoR55eVfC")
+          (name "SKiDL Tag") "Du4JXl2Trz")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -905,7 +905,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "7393d26f-dacc-57c9-acfd-ad86a3f166b6"))
+      (tstamps "5eba8bd1-f6e8-5be7-a2d4-b74a7efda9da"))
     (comp
       (ref "TP4")
       (value "TP_SDA")
@@ -919,9 +919,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "Idi7u4OLwS")
+          (name "SKiDL Tag") "QGbIz_RNB4")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -929,7 +929,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "58e827c5-ba13-53f6-884d-16dfc49cbfdd"))
+      (tstamps "9e4668f4-7602-58d2-9fd5-35cb6b201d52"))
     (comp
       (ref "TP5")
       (value "TP_SCL")
@@ -943,9 +943,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "cym5IRFwDD")
+          (name "SKiDL Tag") "2E5VCj8Qll")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -953,7 +953,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "1743f6b0-36d0-5def-bcd0-55434e85e8b6"))
+      (tstamps "60d899b4-ee7b-5ccc-a031-4b4b7d8cf10c"))
     (comp
       (ref "TP6")
       (value "TP_TXD0")
@@ -967,9 +967,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "mtgAh8_tZk")
+          (name "SKiDL Tag") "MIkCqtXCc1")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -977,7 +977,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "e87934cd-1166-553a-89a3-4e62b9d35afc"))
+      (tstamps "2ad2ff46-4418-5495-9da8-b8ad3b935e85"))
     (comp
       (ref "TP7")
       (value "TP_RXD0")
@@ -991,9 +991,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "UQh53tlCvk")
+          (name "SKiDL Tag") "sNUDua19yk")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -1001,7 +1001,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "4f5fe75e-d41b-503b-bea1-608dbf5602f3"))
+      (tstamps "26f95aac-e3c8-55ae-94b8-55762d590b10"))
     (comp
       (ref "TP8")
       (value "TP_USB_DP")
@@ -1015,9 +1015,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "d3iP8S3Q_r")
+          (name "SKiDL Tag") "NXLDyRF5X1")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -1025,7 +1025,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "f8bdac61-24de-5c00-8bf3-772e07e01bc9"))
+      (tstamps "505196ae-08fc-5b44-b364-866e9aea3724"))
     (comp
       (ref "TP9")
       (value "TP_USB_DN")
@@ -1039,9 +1039,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "DAdIuY3pS0")
+          (name "SKiDL Tag") "XPryT1k6Ss")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TestPoint"))
@@ -1049,23 +1049,23 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "17f32860-d889-5001-a0f1-55634bcea67c"))
+      (tstamps "64f2fb12-4df6-5e99-9174-9ad86c3f04af"))
     (comp
       (ref "U1")
       (value "ESP32-S3-MINI-1-N8")
       (description "")
-      (footprint "OpenSki:ESP32-S3-MINI-1")
+      (footprint "Espressif:ESP32-S3-MINI-1")
       (fields
         (field
           (name "Description"))
         (field
-          (name "Footprint") "OpenSki:ESP32-S3-MINI-1")
+          (name "Footprint") "Espressif:ESP32-S3-MINI-1")
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "yw3aKjW383")
+          (name "SKiDL Tag") "7Y5us4OE45")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "ESP32-S3-MINI-1-N8"))
@@ -1073,7 +1073,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "9384ca14-04b7-5d0f-98fa-2aa801658ece"))
+      (tstamps "6c192bbc-fbce-5b02-8aa7-72e556beec86"))
     (comp
       (ref "U2")
       (value "LSM6DSOX")
@@ -1087,9 +1087,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "9SZDP3HMEl")
+          (name "SKiDL Tag") "yBB2LLRvkK")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "LSM6DSOX"))
@@ -1097,7 +1097,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "b30c44c1-ca91-59fe-9404-05ce6dab97e2"))
+      (tstamps "2396076d-84b8-5b0e-a835-68a8f4bd167c"))
     (comp
       (ref "U3")
       (value "LIS3MDL")
@@ -1111,9 +1111,9 @@
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "TeAMqSv7E0")
+          (name "SKiDL Tag") "5GAp2CjqXa")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "LIS3MDL"))
@@ -1121,23 +1121,23 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "ff5ae88c-537c-5e41-b117-075d78e7023c"))
+      (tstamps "68ff35fc-82a3-5768-b37d-72631dc772cd"))
     (comp
       (ref "U4")
       (value "BQ25185")
       (description "")
-      (footprint "OpenSki:BQ25185_DLH_WSON-10")
+      (footprint "OpenSki:BQ25185_DLH0010A_WSON-10")
       (fields
         (field
           (name "Description"))
         (field
-          (name "Footprint") "OpenSki:BQ25185_DLH_WSON-10")
+          (name "Footprint") "OpenSki:BQ25185_DLH0010A_WSON-10")
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "DkqXyFuyQu")
+          (name "SKiDL Tag") "MQUamXHrUg")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "BQ25185"))
@@ -1145,23 +1145,23 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "5e5d2b92-af09-5613-97a3-4ea1dc7b5b25"))
+      (tstamps "181789a8-e3f1-5aff-8854-7d085eaea5e3"))
     (comp
       (ref "U5")
       (value "TPS62840DLC")
       (description "")
-      (footprint "OpenSki:TPS62840_DLC_SON-8")
+      (footprint "OpenSki:TPS62840_DLC0008B_VSON-HR-8")
       (fields
         (field
           (name "Description"))
         (field
-          (name "Footprint") "OpenSki:TPS62840_DLC_SON-8")
+          (name "Footprint") "OpenSki:TPS62840_DLC0008B_VSON-HR-8")
         (field
           (name "Datasheet"))
         (field
-          (name "SKiDL Tag") "P1YAU_r9G7")
+          (name "SKiDL Tag") "5H8jApd7e9")
         (field
-          (name "SKiDL Line") "boot_board.py:34"))
+          (name "SKiDL Line") "boot_board.py:35"))
       (libsource
         (lib "NO_LIB")
         (part "TPS62840DLC"))
@@ -1169,7 +1169,7 @@
         (names "/")
         (tstamps "/"))
       (component_classes)
-      (tstamps "8ec643ba-e52d-58bf-894d-68cf71fbfbe1")))
+      (tstamps "cb7c665c-d259-5d2d-a6dc-1fa4879515e2")))
   (nets
     (net
       (code 1)
@@ -1607,6 +1607,10 @@
         (ref "U3")
         (pin "9")
         (pintype "INPUT"))
+      (node
+        (ref "U4")
+        (pin "11")
+        (pintype "POWER-IN"))
       (node
         (ref "U4")
         (pin "4")

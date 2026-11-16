@@ -1,0 +1,5 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "OpenSki")(type "KiCad")(uri "${KIPRJMOD}/footprints/OpenSki.pretty")(options "")(descr "OpenSki boot board footprints"))
+  (lib (name "Espressif")(type "KiCad")(uri "${KIPRJMOD}/footprints/Espressif.pretty")(options "")(descr "Espressif ESP32-S3-MINI-1 footprint"))
+)

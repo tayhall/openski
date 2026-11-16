@@ -24,3 +24,6 @@ test/*.log
 /run*.txt.zip
 .claude/worktrees/
 __pycache__/
+
+# Vendor datasheets are kept locally, not redistributed
+hardware/datasheets/*.pdf
