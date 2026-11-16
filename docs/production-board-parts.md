@@ -118,7 +118,7 @@ Deep sleep is the sum of U4 battery Iq (4 uA typ, 5 uA max, *datasheet*), U5 Iq 
 
 `route_pcb.py` exports the board to Specctra DSN, runs Freerouting 2.5.0 headless (it needs Java 25; the jar and a JDK are not in the repo, see the script's docstring), imports the result and adds GND pours on both layers, writing `boot_board_routed.kicad_pcb`: 635 track segments and 50 vias, all connections routed.
 
-KiCad's design-rule check on the routed file (`kicad-cli pcb drc`) gives no unconnected items, no shorts, no clearance or courtyard errors. What it still reports: 4 track segments narrower than 0.15 mm (pad escapes at the fine-pitch parts; many fabs need 0.127 mm or more on two layers, so check the fab's capability or move those pads' routing by hand), 3 starved thermals on GND pour connections, and silkscreen overlaps.
+KiCad's design-rule check on the routed file (`kicad-cli pcb drc`, re-run 16 Nov 2026) gives no unconnected items, no shorts, and no clearance, track-width or thermal errors (the router is given a 0.15 mm default track width and GND pads are tied to the pour solid). What it still reports is silkscreen overlap and silk-over-copper noise (reference designators are crowded; the silk needs tidying before fab). The case's LED and button holes now sit over D2 and SW1 in the wall facing the board's y = 28 edge. The GCT USB-C receptacle has through-hole shield tabs and pegs that protrude below the board by an amount only its drawing gives; the cell is 0.4 mm below the PCB, so check that against the real part.
 
 What this does **not** settle:
 

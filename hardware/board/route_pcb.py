@@ -27,7 +27,31 @@ def mm(v):
     return pcbnew.FromMM(v)
 
 
+MIN_TRACK = 0.15
+
+
+def tidy(board):
+    """Widen any track the router left under the fab minimum, and tie GND pads to the pour solid (a thermal relief
+    on a pad with one escape track leaves a single spoke)."""
+    widened = 0
+    for t in board.GetTracks():
+        if t.GetClass() == "PCB_TRACK" and t.GetWidth() < mm(MIN_TRACK):
+            t.SetWidth(mm(MIN_TRACK))
+            widened += 1
+    for fp in board.GetFootprints():
+        for pad in fp.Pads():
+            if pad.GetNetname() == "GND":
+                pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+    return widened
+
+
 def main():
+    if "--post-only" in sys.argv:
+        board = pcbnew.LoadBoard(OUT)
+        print("widened", tidy(board), "tracks")
+        pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+        pcbnew.SaveBoard(OUT, board)
+        return
     jar = os.environ.get("FREEROUTING_JAR")
     java = os.environ.get("JAVA25")
     if not jar or not java:
@@ -55,6 +79,7 @@ def main():
         for cx, cy in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
             z.AppendCorner(pcbnew.VECTOR2I(mm(ORIGIN[0] + cx), mm(ORIGIN[1] + cy)), -1)
         board.Add(z)
+    tidy(board)
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
 
     pcbnew.SaveBoard(OUT, board)

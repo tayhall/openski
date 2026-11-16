@@ -90,6 +90,7 @@ def main():
     board = pcbnew.BOARD()
     # 0.15 mm default clearance: the LGA sensors and the USB-C connector have 0.5 mm pitch pads
     board.GetDesignSettings().m_NetSettings.GetDefaultNetclass().SetClearance(mm(0.15))
+    board.GetDesignSettings().m_NetSettings.GetDefaultNetclass().SetTrackWidth(mm(0.15))
     board.GetDesignSettings().m_MinClearance = mm(0.15)
     net_items = {}
     for name in nets:

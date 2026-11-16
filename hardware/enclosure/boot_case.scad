@@ -70,9 +70,12 @@ module base() {
     // USB-C opening in the short end at +x, at the connector height above the PCB
     translate([lug + out_l - wall - 1, out_w / 2 - usb_w / 2, floor_t + cell_t + 0.4 + pcb_t])
       cube([wall + 2, usb_w, usb_h]);
-    // LED light-pipe hole and button hole in the side wall (+y)
-    translate([lug + out_l * 0.3, out_w - wall - 1, floor_t + cell_t + 0.4 + pcb_t + 0.8])
+    // LED light-pipe hole and button hole in the -y side wall, over D2 and SW1 on the PCB
+    // (board x 11.4 and 19.2; the PCB's y = 28 edge faces this wall, KiCad y runs downwards)
+    translate([lug + wall + clear_xy + 11.4, -1, floor_t + cell_t + 0.4 + pcb_t + 0.5])
       rotate([-90, 0, 0]) cylinder(d = led_d, h = wall + 2, $fn = 24);
+    translate([lug + wall + clear_xy + 19.2, -1, floor_t + cell_t + 0.4 + pcb_t + 1.5])
+      rotate([-90, 0, 0]) cylinder(d = btn_d, h = wall + 2, $fn = 24);
     translate([lug + out_l * 0.6, out_w - wall - 1, floor_t + cell_t + 0.4 + pcb_t + 0.8])
       rotate([-90, 0, 0]) cylinder(d = btn_d, h = wall + 2, $fn = 24);
     // gasket groove in the rim
