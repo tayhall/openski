@@ -2,69 +2,106 @@
 
 Input to the schematic for the design in [the spec](superpowers/specs/2026-11-15-production-board-design.md). Draft, not released: nothing here has been drawn, laid out or built.
 
-**How this was checked.** Part facts below come from web search snippets of the manufacturers' pages and datasheets, not from reading the full datasheets. "Confirmed" means a snippet stated it. "Verify" means it comes from general knowledge or a third-party page and must be checked against the current datasheet before the schematic is released. The software side (pins, I2C addresses) was checked against this repo's firmware.
+**How this was checked.** Figures marked *datasheet* were read from the manufacturer's datasheet text (BQ25185 SLUSF65B, TPS62840 SLVSEC6D, LIS3MDL DS9463 rev 7, ESP32-S3-MINI-1 v1.7 HTML). Figures marked *derived* are my arithmetic from datasheet numbers. Anything marked *open* has not been read and must not be drawn from memory. Pins and I2C addresses were checked against this repo's firmware.
 
 ## Parts
 
-| Ref | Part | Role | Confirmed | Verify before release |
-|---|---|---|---|---|
-| U1 | Espressif ESP32-S3-MINI-1-N8 | MCU, BLE, Wi-Fi, onboard antenna | 15.4 x 20.5 x 2.4 mm; N8 = 8 MB flash, no PSRAM; MINI-1 has the PCB antenna (MINI-1U is the connector version) ([Espressif datasheet](https://www.espressif.com/sites/default/files/documentation/esp32-s3-mini-1_mini-1u_datasheet_en.pdf)) | Antenna keep-out dimensions, the FCC ID and CE report for the exact revision, that GPIO48 is on a module pin (otherwise move the LED), strapping-pin list |
-| U2 | ST LSM6DSOX | Accelerometer and gyro, wake-on-motion | Supply 1.71 to 3.6 V; independent I/O supply; SDO/SA0 high moves the address 0x6A to 0x6B ([ST](https://st.com/content/st_com/en/products/mems-and-sensors/inemo-inertial-modules/lsm6dsox.html)); firmware already drives it at 0x6A | INT2 routing and wake-up thresholds (already working in firmware, so this is a pin-name check only); LGA-14L footprint |
-| U3 | ST LIS3MDL | Magnetometer | Core 1.9 to 3.6 V; I/O supply 1.71 V to Vdd+0.1 V; SDO/SA1 high moves 0x1C to 0x1E ([datasheet](https://www.espruino.com/datasheets/LIS3MDL.pdf)); firmware uses 0x1C | LGA-12 footprint; DRDY/INT pin name |
-| U4 | TI BQ25185 | 1S charger, power path, NTC input | 3.0 to 18 V input, 25 V tolerant; battery Iq 4 uA typ, 5 uA max; charge current 5 mA to 1 A via ISET; input limit 100/500/1100 mA via ILIM/VSET; Li-ion and Li-poly ([TI datasheet SLUSF65](https://ti.com/lit/gpn/bq25185)) | **TS/MR is shared:** NTC thermistor or manual reset. A third-party page says the thresholds assume a 10 kohm, beta 3435 NTC and that an unused TS needs 10 kohm to GND; confirm both, and confirm the cold charge cut-off is at or above 0 degC, in TI's section 8.3.9. Pin-compatible I2C variant is the BQ25186 |
-| U5 | TI TPS62840 | 3.3 V buck, 60 nA Iq | 60 nA typical Iq, up to 750 mA, 16 output steps set at VSET, DLC package 1.8 to 3.3 V in 100 mV steps ([TI](https://www.ti.com/product/TPS62840)) | The VSET resistor value for 3.3 V (not in the snippets), inductor and capacitor values, behaviour at 100 % duty near a 3.0 V cell (one revision says about 120 nA in that mode) |
-| BT1 | 1S LiPo pouch, about 500 mAh, with protection and 10 kohm NTC | Cell | | A real part number from a supplier that provides UN38.3 and IEC 62133 reports; size, NTC beta, low-temperature rating |
-| J1 | USB-C receptacle, 16-pin, sealed or IP-rated | Charge and USB flash | | Part with a sealing gasket; CC pull-downs 5.1 kohm each |
-| D1 | USB ESD array, TVS on VBUS | Protection | | Part with low capacitance on D+/D- |
-| SW1 | Sealed tactile switch | GPIO0 boot/wake | | |
-| LED1 | One 0402 LED with series resistor | Status | | Light-pipe geometry |
-| TP | Test pads: 3V3, GND, VBAT, SDA, SCL, TX0, RX0, D+, D-, GPIO0 | Production jig | | |
+| Ref | Part | Role | Status |
+|---|---|---|---|
+| U1 | Espressif ESP32-S3-MINI-1-N8 | MCU, BLE, Wi-Fi, onboard antenna. 15.4 x 20.5 x 2.4 mm, 8 MB flash, no PSRAM (*datasheet*) | Pins confirmed (below). **Open:** antenna keep-out distances (the module datasheet defers to Espressif's Hardware Design Guidelines), land pattern dimensions, the FCC ID and CE report for this revision |
+| U2 | ST LSM6DSOX | Accelerometer and gyro, wake-on-motion; I2C 0x6A with SDO/SA0 low | **Open: the LGA-14L pin table.** ST's site blocked automated download. Do not reuse the KiCad `LSM6DSM` symbol until the table is read and compared |
+| U3 | ST LIS3MDL | Magnetometer; I2C 0x1C with SDO/SA1 low | Pins confirmed (below) |
+| U4 | TI BQ25185 | 1S charger, power path, NTC input; 10-pin WSON, package DLH | Pins and values confirmed (below); **open:** package size and land pattern |
+| U5 | TI TPS62840DLC | 3.3 V buck, 60 nA typ Iq, 8-pin SON | Pins and values confirmed (below); **open:** 3.3 V resistor needs a visual check (below) |
+| BT1 | 1S LiPo pouch about 500 mAh, with protection circuit and a 10 kohm NTC (25 degC) with beta 3435 | Cell | **Open:** a real part number with UN38.3 and IEC 62133 reports. The NTC must be the 10 kohm / 3435 type the charger is configured for, or the TS network needs compensating resistors |
+| J1 | USB-C receptacle, sealed | Charge and USB flash | **Open:** part number |
+| D1 | USB ESD array and TVS on VBUS | Protection | **Open:** part numbers |
+| SW1, LED1 | Sealed tactile switch, 0402 LED | Boot/wake button on GPIO0, status LED on GPIO48 | |
 
-## Passive values (standard practice; verify against each datasheet's reference design)
+## U1 ESP32-S3-MINI-1 pins used (*datasheet* Table 3-1)
 
-| Where | Value |
+| Net | GPIO | Module pin |
+|---|---|---|
+| 3V3 | | 3 |
+| Button / boot | GPIO0 | 4 |
+| Divider bottom leg (enable) | GPIO1 | 5 |
+| Battery ADC | GPIO2 | 6 |
+| IMU INT2 (wake) | GPIO4 | 8 |
+| I2C SDA | GPIO5 | 9 |
+| I2C SCL | GPIO6 | 10 |
+| Mag INT | GPIO7 | 11 |
+| USB D- / D+ | GPIO19 / GPIO20 | 23 / 24 |
+| Status LED | GPIO48 | 30 |
+| TXD0 / RXD0 (serial pads) | GPIO43 / GPIO44 | 39 / 40 |
+| EN | | 45 |
+| GND | | 1, 2, 42, 43, 46 to 65 |
+
+Strapping (*datasheet* Table 4-1): GPIO0 weak pull-up (default 1); GPIO3 floating with no internal pull, so leave it unconnected; GPIO45 and GPIO46 weak pull-down. GPIO0 and GPIO46 select boot mode. EN: 10 kohm to 3V3 with 1 uF to GND (the datasheet summary states this; confirm against the module reference schematic).
+
+## U3 LIS3MDL pins (*datasheet* Table 1)
+
+1 SCL; 2 Reserved, connect to GND; 3 GND; 4 C1, 100 nF to GND; 5 Vdd; 6 Vdd_IO; 7 INT; 8 DRDY (leave open, unused); 9 SDO/SA1 (tie to GND for 0x1C); 10 CS (tie to 3V3: I2C mode); 11 SDA; 12 Reserved, connect to GND. Caps: 100 nF at Vdd, 1 uF low-frequency on the supply, plus C1 above.
+
+## U4 BQ25185 (*datasheet*)
+
+Pins: 1 SYS; 2 BAT; 3 STAT2; 4 CE (active low); 5 GND; 6 TS/MR; 7 ILIM/VSET; 8 ISET; 9 STAT1; 10 IN.
+
+| Setting | Value | Source |
+|---|---|---|
+| Charge current | ICHG = 300 A.ohm / RISET, so **RISET = 1.2 kohm for 250 mA** (0.5 C of 500 mAh). The datasheet's 600 ohm gives 500 mA and 2.0 kohm gives 150 mA | KISET in the electrical table |
+| Battery voltage and input limit | **RILIM/VSET = 18 kohm: VBATREG 4.2 V, ILIM500**. An open pin disables charging; a short leaves it in battery-only mode | Table 6-1 |
+| CE | Tie to GND to enable charging | pin table |
+| STAT1, STAT2 | Open-drain; leave floating (unused), or pull up to 3V3 through 10 kohm to read from a GPIO later | pin table |
+| NTC | 10 kohm at 25 degC, beta(25/85) = 3435 K, on TS/MR. The pin sources 38 uA (ITSMR) | 6.3.9.1, electrical table |
+| Cold trip | 1.0075 V rising (0.9575 to 1.0575 V). At 38 uA that is about 26.5 kohm, which on a 10 kohm / 3435 NTC is about **+2 degC** (range about 0.3 to 3 degC). *Derived* with the beta model; check against the NTC's resistance table. Charging stays off while the cell is colder than this, which meets the rule of no charging below 0 degC | electrical table |
+| Hot trip | 0.115 V falling, about 3.0 kohm, about **60 degC** (*derived*). This is above the usual 45 degC LiPo charge limit, so a compensating resistor network may be wanted | electrical table |
+| Capacitors | CIN at least 1 uF, 25 V rated; CSYS 10 uF nominal (1 to 100 uF); CBAT at least 1 uF | 7.2.2.3 |
+| SYS | With VBATREG at 4.2 V (not above 4.3 V) SYS does not run in battery-tracking mode; below 3.6 V on the battery with an input present SYS is regulated to VMINSYS | 6.3.5 |
+
+Risk to resolve: TS/MR doubles as a manual-reset input, and holding it low longer than tLPRESS enters factory mode (battery disconnect). The datasheet gives a button-press detection level of 90 mV with the adapter present (about 2.4 kohm, roughly 65 degC on this NTC by the same arithmetic). Check what an NTC reading below that level does with and without an adapter, and add a series resistor if a very hot cell could trigger factory mode.
+
+## U5 TPS62840DLC (*datasheet*, older revision SLVSEC6D)
+
+Pins: 1 GND; 2 VIN (4.7 uF ceramic required); 3 MODE (must be terminated: low is automatic PFM/PWM, high is forced PWM; tie low); 4 EN (tie to SYS); 5 VSET (resistor to GND); 6 STOP (DLC only, internal 450 kohm pull-down, tie to GND); 7 SW (to the inductor); 8 VOS (to the output capacitor); exposed pad to GND on the DGR package only.
+
+| Setting | Value |
 |---|---|
-| I2C pull-ups SDA/SCL to 3V3 | 4.7 kohm |
-| U1 EN: pull-up and delay capacitor | 10 kohm to 3V3 and 1 uF to GND |
-| U1 GPIO0 | 10 kohm pull-up; SW1 to GND |
-| U1, U2, U3 supply pins | 100 nF each at the pin; 10 uF bulk near U1 |
-| Battery divider | 100 kohm from VBAT to the ADC node (GPIO2), 100 kohm from the ADC node to GPIO1, 100 nF from the ADC node to GND (the firmware drives GPIO1 low to read and floats it in sleep, so the divider draws nothing in deep sleep) |
-| J1 CC1/CC2 | 5.1 kohm to GND each |
-| U4 | ISET, ILIM and TS parts per the TI datasheet. Charge current is a placeholder: 0.5 C of a 500 mAh cell is about 250 mA |
+| Output | **3.3 V: VSET resistor 267 kohm (E96, 256.32 to 277.68 kohm)**. The table has three voltage columns and the text extraction merged the headers; I decoded the 1.8 to 3.3 V uniform-step column as the TPS62840, matching TI's ordering summary. **Confirm visually** in the datasheet before ordering. No more than 100 pF of parasitic capacitance on VSET. The value is read once at start-up |
+| Inductor | 2.2 uH, muRata DFE201612E (2.0 x 1.6 x 1.2 mm) or DFE201210S |
+| Input capacitor | 4.7 uF |
+| Output capacitor | Effective 3 to 40 uF; TI's example is 10 uF / 4 V X5R 0402, but 4 V is too low a rating for a 3.3 V rail once DC bias derates it, so use a 10 uF 10 V part |
+| Dropout | Below VOUT + 30 mV in the input the device goes to 100 % duty cycle; Iq about 120 nA in that mode |
+
+## Other passives
+
+I2C pull-ups SDA/SCL to 3V3: 4.7 kohm (standard practice, not from a datasheet). Battery divider: 100 kohm from VBAT to the ADC node (GPIO2), 100 kohm from the ADC node to GPIO1, 100 nF from the ADC node to GND; the firmware drives GPIO1 low to read and floats it in sleep. J1 CC1 and CC2: 5.1 kohm to GND each. SW1: GPIO0 to GND with a 10 kohm pull-up to 3V3.
 
 ## Logical net list
 
-Pin numbers are left out on purpose: assign them from each datasheet when drawing.
-
 | Net | Connections |
 |---|---|
-| GND | all grounds, U1 thermal pad, shield |
-| VBUS | J1 VBUS via TVS and fuse/protection, U4 IN |
+| GND | all grounds, U1 pins 1, 2, 42, 43, 46 to 65 |
+| VBUS | J1 VBUS via protection, U4 IN |
 | VBAT | BT1 +, U4 BAT, divider top |
-| SYS | U4 SYS, U5 VIN |
-| 3V3 | U5 output, U1 3V3, U2 VDD and VDDIO, U3 VDD and VDDIO, I2C pull-ups, pull-ups for EN and GPIO0 |
-| NTC | BT1 NTC, U4 TS (with the bias network from the TI datasheet) |
-| SDA | U1 GPIO5, U2 SDA, U3 SDA |
-| SCL | U1 GPIO6, U2 SCL, U3 SCL |
-| IMU_INT2 | U2 INT2, U1 GPIO4 (RTC-capable, wake source), no pull-up (firmware sets a pull-down) |
-| MAG_INT | U3 INT/DRDY, U1 GPIO7 (unused by firmware yet) |
-| BATT_ADC | divider midpoint, U1 GPIO2 |
-| BATT_EN | divider bottom, U1 GPIO1 |
-| LED | LED1 via resistor, U1 GPIO48 |
-| BTN | SW1, U1 GPIO0 |
-| USB_DP / USB_DN | J1, ESD array, U1 GPIO20 / GPIO19 (native USB) |
-| U2 SDO/SA0 | tied to GND (address 0x6A) |
-| U3 SDO/SA1 | tied to GND (address 0x1C) |
-| U2 CS, U3 CS | tied to 3V3 (I2C mode) |
+| SYS | U4 SYS, U5 VIN and EN |
+| 3V3 | U5 VOS and output capacitor, U1 3V3, U2 supply, U3 Vdd and Vdd_IO, I2C and EN and button pull-ups, U3 CS |
+| NTC | BT1 NTC, U4 TS/MR (plus compensation network if needed) |
+| SDA / SCL | U1 GPIO5 / GPIO6, U2, U3 pin 11 / pin 1 |
+| IMU_INT2 | U2 INT2, U1 GPIO4 |
+| MAG_INT | U3 pin 7, U1 GPIO7 |
+| BATT_ADC / BATT_EN | divider midpoint to GPIO2, divider bottom to GPIO1 |
+| LED, BTN | GPIO48, GPIO0 |
+| USB_DP / USB_DN | J1, ESD array, GPIO20 / GPIO19 |
+| Address straps | U2 SDO/SA0 to GND (0x6A, check pin number once the table is read), U3 SDO/SA1 to GND (0x1C) |
 
-## Power budget (unmeasured targets, not results)
+## Power budget (unmeasured)
 
-Deep sleep is the sum of: U4 battery Iq (4 uA typ), U5 Iq (60 nA), U1 deep sleep with RTC (Espressif quotes about 7 uA; verify), U2 in wake-on-motion (verify), U3 in power-down, and the divider at zero. Measure it on the first board (bring-up step 10); do not quote a battery life before then.
+Deep sleep is the sum of U4 battery Iq (4 uA typ, 5 uA max, *datasheet*), U5 Iq (60 nA typ), U1 deep sleep (Espressif quotes about 7 uA, not read here), U2 in wake-on-motion (open), U3 power-down, and the divider at zero. Measure it on the first board (bring-up step 10) before quoting a battery life.
 
 ## Open points that block release
 
-1. Read the TI TS/MR section and pick the NTC and the bias network for a cut-off at or above 0 degC.
-2. Get the TPS62840 VSET value for 3.3 V and the recommended inductor.
-3. Pick a real cell with transport and safety reports.
-4. Confirm the U1 module pin list against the net list above.
-5. Confirm the antenna keep-out and the certificate for the exact module revision before the layout is frozen.
+1. Read the LSM6DSOX pin table (ST DS13099) and draw U2 from it.
+2. Check the TPS62840 3.3 V resistor row visually.
+3. Decide the TS network: confirm the cell NTC, whether the hot trip needs compensating, and what a very hot NTC does to the factory-mode input.
+4. Antenna keep-out and land pattern from Espressif's design guidelines; the certificate for the exact revision.
+5. Pick a real cell with transport and safety reports, and the USB-C and ESD parts.
