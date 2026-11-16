@@ -8,11 +8,11 @@ Input to the schematic for the design in [the spec](superpowers/specs/2026-11-15
 
 | Ref | Part | Role | Status |
 |---|---|---|---|
-| U1 | Espressif ESP32-S3-MINI-1-N8 | MCU, BLE, Wi-Fi, onboard antenna. 15.4 x 20.5 x 2.4 mm, 8 MB flash, no PSRAM (*datasheet*) | Pins confirmed (below). **Open:** antenna keep-out distances (the module datasheet defers to Espressif's Hardware Design Guidelines), land pattern dimensions, the FCC ID and CE report for this revision |
+| U1 | Espressif ESP32-S3-MINI-1-N8 | MCU, BLE, Wi-Fi, onboard antenna. 15.4 x 20.5 x 2.4 mm, 8 MB flash, no PSRAM (*datasheet*) | Pins confirmed (below); footprint from Espressif's official KiCad library. **Open:** antenna keep-out distances (the module datasheet defers to Espressif's Hardware Design Guidelines), the FCC ID and CE report for this revision |
 | U2 | ST LSM6DSOX | Accelerometer and gyro, wake-on-motion; I2C 0x6A with SDO/SA0 low. LGA-14L, 2.5 x 3.0 x 0.83 mm (*datasheet*) | Pins confirmed (below); **open:** the land pattern from the package drawing |
 | U3 | ST LIS3MDL | Magnetometer; I2C 0x1C with SDO/SA1 low | Pins confirmed (below) |
-| U4 | TI BQ25185 | 1S charger, power path, NTC input; 10-pin WSON, package DLH | Pins and values confirmed (below); **open:** package size and land pattern |
-| U5 | TI TPS62840DLC | 3.3 V buck, 60 nA typ Iq, 8-pin SON | Pins and values confirmed (below); **open:** 3.3 V resistor needs a visual check (below) |
+| U4 | TI BQ25185 | 1S charger, power path, NTC input; 10-pin WSON, package DLH0010A, 2.2 x 2.0 mm, exposed pad 11 to GND | Pins, values and land pattern confirmed (below) |
+| U5 | TI TPS62840DLC | 3.3 V buck, 60 nA typ Iq, 8-pin SON (package DLC0008B, 1.5 x 2 mm, no exposed pad) | Pins and values confirmed (below), including the 3.3 V resistor read from the datasheet table image |
 | BT1 | 1S LiPo pouch about 500 mAh, with protection circuit and a 10 kohm NTC (25 degC) with beta 3435 | Cell | **Open:** a real part number with UN38.3 and IEC 62133 reports. The NTC must be the 10 kohm / 3435 type the charger is configured for, or the TS network needs compensating resistors |
 | J1 | USB-C receptacle, sealed | Charge and USB flash | **Open:** part number |
 | D1 | USB ESD array and TVS on VBUS | Protection | **Open:** part numbers |
@@ -70,7 +70,7 @@ Pins: 1 GND; 2 VIN (4.7 uF ceramic required); 3 MODE (must be terminated: low is
 
 | Setting | Value |
 |---|---|
-| Output | **3.3 V: VSET resistor 267 kohm (E96, 256.32 to 277.68 kohm)**. The table has three voltage columns and the text extraction merged the headers; I decoded the 1.8 to 3.3 V uniform-step column as the TPS62840, matching TI's ordering summary. **Confirm visually** in the datasheet before ordering. No more than 100 pF of parasitic capacitance on VSET. The value is read once at start-up |
+| Output | **3.3 V: VSET resistor 267 kohm (E96, 256.32 to 277.68 kohm)**, read from Table 1 (the TPS62840DLC column, last row) in the rendered datasheet page. No more than 100 pF of parasitic capacitance on VSET. The value is read once at start-up |
 | Inductor | 2.2 uH, muRata DFE201612E (2.0 x 1.6 x 1.2 mm) or DFE201210S |
 | Input capacitor | 4.7 uF |
 | Output capacitor | Effective 3 to 40 uF; TI's example is 10 uF / 4 V X5R 0402, but 4 V is too low a rating for a 3.3 V rail once DC bias derates it, so use a 10 uF 10 V part |
@@ -104,11 +104,10 @@ Deep sleep is the sum of U4 battery Iq (4 uA typ, 5 uA max, *datasheet*), U5 Iq 
 
 ## Open points that block release
 
-1. Check the TPS62840 3.3 V resistor row visually.
-2. Decide the TS network: confirm the cell NTC, whether the hot trip needs compensating, and what a very hot NTC does to the factory-mode input.
-3. Antenna keep-out distances and the land pattern from Espressif's Hardware Design Guidelines (the module datasheet only shows a figure and defers to them), and the certificate for the exact revision.
-4. Pick a real cell with transport and safety reports, and the USB-C and ESD parts.
+1. Decide the TS network: confirm the cell NTC, whether the hot trip needs compensating, and what a very hot NTC does to the factory-mode input.
+2. Antenna keep-out distances from Espressif's Hardware Design Guidelines (the module datasheet only shows a figure and defers to them), and the certificate for the exact revision.
+3. Pick a real cell with transport and safety reports, and the USB-C and ESD parts.
 
 ## Generated net list
 
-`hardware/board/boot_board.py` declares every part with the pins above and writes `hardware/board/boot_board.net` (KiCad netlist) and `erc.txt`. Run it with `python hardware/board/boot_board.py` (needs `pip install skidl`). It checks the connections that matter (GPIO4 to INT2, the two I2C devices on GPIO5/6, address straps, CS lines high, charger and buck wiring, no shorts between supply nets) and SKiDL's ERC reports no warnings or errors. Footprints named `OpenSki:...` (U1, U4, U5) are placeholders that still have to be drawn from the land patterns; the rest are stock KiCad names. This is a net list, not yet a drawn schematic or a PCB layout.
+`hardware/board/boot_board.py` declares every part with the pins above and writes `hardware/board/boot_board.net` (KiCad netlist) and `erc.txt`. Run it with `python hardware/board/boot_board.py` (needs `pip install skidl`). It checks the connections that matter (GPIO4 to INT2, the two I2C devices on GPIO5/6, address straps, CS lines high, charger and buck wiring, no shorts between supply nets) and SKiDL's ERC reports no warnings or errors. Footprints: U1 uses Espressif's official footprint, U4 and U5 are generated from the TI package drawings by `make_footprints.py`, the rest are stock KiCad names (see `hardware/board/footprints/README.md`). This is a net list, not yet a drawn schematic or a PCB layout.
