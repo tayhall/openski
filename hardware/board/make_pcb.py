@@ -27,7 +27,7 @@ BOARD_W, BOARD_H = 56.0, 28.0
 BOARD_T = 1.0
 POST_C = 1.4      # case screw post centre from each board corner, mm (see boot_case.scad)
 POST_R = 2.6      # post radius 2.2 plus 0.4 clearance
-NOTCH_BACK = 5.3  # USB-C notch depth from the +x edge (vendor footprint). Leaves the signal pads 0.15 mm from the routed edge: CONFIRM WITH PCBWAY
+NOTCH_BACK = 5.3  # USB-C notch depth from the +x edge (vendor footprint). The signal pads are shortened 0.15 mm on the wall side so they sit 0.30 mm from the routed edge (PCBWay standard is 0.25)
 ANTENNA_DEPTH = 5.4  # mm from the -x board edge, up to just short of the module's first pad row; placeholder, see the keep-out comment below
 ORIGIN = (100.0, 100.0)  # board top-left on the KiCad sheet, mm
 
@@ -101,7 +101,7 @@ def main():
     board.GetDesignSettings().m_NetSettings.GetDefaultNetclass().SetTrackWidth(mm(0.15))
     board.GetDesignSettings().m_MinClearance = mm(0.15)
     board.GetDesignSettings().SetBoardThickness(mm(BOARD_T))
-    board.GetDesignSettings().m_CopperEdgeClearance = mm(0.15)  # the vendor USB-C footprint leaves 0.15 mm pad-to-notch; PCBWay must confirm
+    board.GetDesignSettings().m_CopperEdgeClearance = mm(0.25)  # PCBWay standard copper-to-edge for CNC routing (0.20 advanced)
     # Power net class (0.3 mm tracks for VBUS, VBAT, SYS, 3V3) lives in boot_board.kicad_pro, which KiCad reads on load
     net_items = {}
     for name in nets:
