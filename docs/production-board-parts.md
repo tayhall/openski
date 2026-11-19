@@ -14,7 +14,7 @@ Input to the schematic for the design in [the spec](superpowers/specs/2026-11-15
 | U4 | TI BQ25185 | 1S charger, power path, NTC input; 10-pin WSON, package DLH0010A, 2.2 x 2.0 mm, exposed pad 11 to GND | Pins, values and land pattern confirmed (below) |
 | U5 | TI TPS62840DLC | 3.3 V buck, 60 nA typ Iq, 8-pin SON (package DLC0008B, 1.5 x 2 mm, no exposed pad) | Pins and values confirmed (below), including the 3.3 V resistor read from the datasheet table image |
 | BT1 | 1S LiPo pouch about 500 mAh, with protection circuit and a 10 kohm NTC (25 degC) with beta 3435 | Cell | **Open:** a real part number with UN38.3 and IEC 62133 reports. The NTC must be the 10 kohm / 3435 type the charger is configured for, or the TS network needs compensating resistors |
-| J1 | USB-C receptacle, sealed | Charge and USB flash | **Open:** part number |
+| J1 | Same Sky UJ20-C-H-G-MSMT-P16-TR-67 | Sealed (IPX7) mid-mount USB-C receptacle, USB 2.0, charge and USB flash | Chosen 19 Nov 2026. Needs a **1.0 mm** board and sits in a notch in the board edge (sealing flange 1.5 mm past the edge, seals against the case wall). Footprint and STEP from the vendor via SnapMagic (licence: not redistributable standalone, so `hardware/board/footprints/SameSky.pretty/` is git-ignored; download from the Same Sky product page, KiCad format). Pad to routed-edge clearance is 0.15 mm by the vendor design: **confirm PCBWay accepts it**. **Open:** PCBWay sourcing / stock of this exact part |
 | D1 | USB ESD array and TVS on VBUS | Protection | **Open:** part numbers |
 | SW1, LED1 | Sealed tactile switch, 0402 LED | Boot/wake button on GPIO0, status LED on GPIO48 | |
 

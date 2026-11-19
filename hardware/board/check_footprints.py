@@ -15,7 +15,8 @@ KICAD_FP = os.environ.get(
     os.path.expandvars(r"%LOCALAPPDATA%\Programs\KiCad\10.0\share\kicad\footprints"),
 )
 LOCAL = {"OpenSki": os.path.join(HERE, "footprints", "OpenSki.pretty"),
-         "Espressif": os.path.join(HERE, "footprints", "Espressif.pretty")}
+         "Espressif": os.path.join(HERE, "footprints", "Espressif.pretty"),
+         "SameSky": os.path.join(HERE, "footprints", "SameSky.pretty")}
 
 
 def tokens(text):

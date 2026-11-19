@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "boot_board.kicad_pcb")
 OUT = os.path.join(HERE, "boot_board_routed.kicad_pcb")
 ORIGIN = (100.0, 100.0)
-BOARD_W, BOARD_H = 42.0, 28.0
+BOARD_W, BOARD_H = 56.0, 28.0
 
 
 def mm(v):
@@ -62,7 +62,7 @@ def main():
     board = pcbnew.LoadBoard(SRC)
     if not pcbnew.ExportSpecctraDSN(board, dsn):
         sys.exit("DSN export failed")
-    subprocess.run([java, "-jar", jar, "-de", dsn, "-do", ses, "-mp", "40", "--gui.enabled=false"],
+    subprocess.run([java, "-jar", jar, "-de", dsn, "-do", ses, "-mp", "100", "--gui.enabled=false"],
                    check=True, cwd=work, timeout=600)
     if not pcbnew.ImportSpecctraSES(board, ses):
         sys.exit("SES import failed")

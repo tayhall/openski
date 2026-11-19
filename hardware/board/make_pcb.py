@@ -1,9 +1,13 @@
 """Builds boot_board.kicad_pcb from boot_board.net: outline, footprints placed, nets assigned. No routing.
 
+Revision 2 (19 Nov 2026): 56 x 28 mm, 1.0 mm thick (the sealed Same Sky USB-C is a mid-mount part for a 1.0 mm board and sits in
+a notch in the +x edge); the extra length keeps the cell (fitted under x 10 to 50) off the antenna end; corner reliefs
+clear the case screw posts; module 3V3 decoupling sits at the module pin.
+
 Run with KiCad's Python (it ships pcbnew):
   "%LOCALAPPDATA%\\Programs\\KiCad\\10.0\\bin\\python.exe" hardware/board/make_pcb.py
 
-Board: 42 x 28 mm, long axis x (up the leg), module at the left with its antenna at the -x edge. Placement is a
+Board: 56 x 28 mm, long axis x (up the leg), module at the left with its antenna at the -x edge. Placement is a
 starting point chosen from the design rules in docs/superpowers/specs/2026-11-15-production-board-design.md
 (IMU near the centre, magnetometer far from the buck inductor and the charge input). It has not been reviewed
 against the antenna keep-out, which still has to be taken from Espressif's Hardware Design Guidelines.
@@ -19,8 +23,12 @@ import check_footprints as cf  # noqa: E402
 
 KICAD_FP = cf.KICAD_FP
 LOCAL = cf.LOCAL
-BOARD_W, BOARD_H = 42.0, 28.0
-ANTENNA_DEPTH = 4.0  # mm from the -x board edge, up to just short of the module's first pad row; placeholder, see the keep-out comment below
+BOARD_W, BOARD_H = 56.0, 28.0
+BOARD_T = 1.0
+POST_C = 1.4      # case screw post centre from each board corner, mm (see boot_case.scad)
+POST_R = 2.6      # post radius 2.2 plus 0.4 clearance
+NOTCH_BACK = 5.3  # USB-C notch depth from the +x edge (vendor footprint). Leaves the signal pads 0.15 mm from the routed edge: CONFIRM WITH PCBWAY
+ANTENNA_DEPTH = 5.4  # mm from the -x board edge, up to just short of the module's first pad row; placeholder, see the keep-out comment below
 ORIGIN = (100.0, 100.0)  # board top-left on the KiCad sheet, mm
 
 
@@ -34,15 +42,15 @@ def vec(x, y):
 
 # Desired positions (x, y, rotation degrees) for the main parts; passives follow their anchor.
 MAIN = {
-    "U1": (11.5, 14.0, 90),
+    "U1": (13.0, 14.0, 90),
     "U2": (28.0, 8.5, 0),
     "U3": (24.5, 3.2, 0),
-    "U4": (31.2, 21.4, 0),
-    "U5": (27.4, 25.0, 0),
-    "L1": (31.6, 26.0, 0),
-    "J1": (None, 14.0, 90),   # x chosen so the connector body ends at the board edge
-    "D1": (27.2, 14.0, 0),
-    "J2": (37.4, 24.0, 0),
+    "U4": (45.2, 21.4, 0),
+    "U5": (41.4, 25.0, 0),
+    "L1": (45.6, 26.0, 0),
+    "J1": (None, 14.4, 90),   # x chosen so the connector's PCB-edge line (footprint y = +2.45) sits on the board edge
+    "D1": (41.0, 14.0, 0),
+    "J2": (31.5, 24.0, 0),
     "SW1": (19.2, 25.5, 0),
     "D2": (11.4, 25.8, 0),
 }
@@ -54,8 +62,8 @@ ANCHOR = {
     "R9": "U1", "R10": "U1", "R11": "U2", "R12": "U2",
 }
 # Spots just outside the module footprint for its passives, then a ring search around each anchor
-HINT = {"C6": (22.8, 11.0), "C7": (22.8, 13.0), "C8": (22.8, 15.0), "C9": (22.8, 17.0), "R6": (22.8, 9.0),
-        "R7": (22.8, 19.0), "R9": (22.8, 21.0), "R10": (22.8, 7.0)}
+HINT = {"C6": (24.3, 11.0), "C7": (8.2, 24.0), "C8": (10.4, 24.0), "C9": (24.3, 17.0), "R6": (24.3, 9.0),
+        "R7": (24.3, 19.0), "R9": (24.3, 21.0), "R10": (24.3, 7.0)}
 
 
 def load_footprint(fp_id):
@@ -92,6 +100,9 @@ def main():
     board.GetDesignSettings().m_NetSettings.GetDefaultNetclass().SetClearance(mm(0.15))
     board.GetDesignSettings().m_NetSettings.GetDefaultNetclass().SetTrackWidth(mm(0.15))
     board.GetDesignSettings().m_MinClearance = mm(0.15)
+    board.GetDesignSettings().SetBoardThickness(mm(BOARD_T))
+    board.GetDesignSettings().m_CopperEdgeClearance = mm(0.15)  # the vendor USB-C footprint leaves 0.15 mm pad-to-notch; PCBWay must confirm
+    # Power net class (0.3 mm tracks for VBUS, VBAT, SYS, 3V3) lives in boot_board.kicad_pro, which KiCad reads on load
     net_items = {}
     for name in nets:
         item = pcbnew.NETINFO_ITEM(board, name)
@@ -113,6 +124,10 @@ def main():
                 if pad.GetNumber() == pin:
                     pad.SetNet(net_items[name])
 
+    for pad in fps["J1"].Pads():          # vendor 0.102 mm mask margin bridges the 0.5 mm-pitch pads; 0.025 leaves a 0.15 mm web
+        if pad.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
+            pad.SetLocalSolderMaskMargin(mm(0.025))
+
     placed_boxes = []
 
     def put(ref, x, y, rot=0):
@@ -124,12 +139,15 @@ def main():
     for ref in ("U1", "J1", "U4", "U5", "U2", "U3", "J2", "D1", "L1", "SW1", "D2"):
         x, y, rot = MAIN[ref]
         if ref == "J1":
-            fps[ref].SetOrientationDegrees(rot)
-            fps[ref].SetPosition(vec(30.0, y))
-            box = fps[ref].GetBoundingBox(False)
-            # slide so the connector body's right edge sits on the board edge
-            dx = (ORIGIN[0] + BOARD_W) - pcbnew.ToMM(box.GetEnd().x)
-            x = 30.0 + dx
+            # footprint +y (towards its PCB edge) must point to board +x; pick the rotation that does
+            fp = fps[ref]
+            for rot in (90, 270):
+                fp.SetOrientationDegrees(rot)
+                fp.SetPosition(vec(30.0, y))
+                pad = [p for p in fp.Pads() if p.GetNumber() == "A5"][0]
+                if pad.GetPosition().x < fp.GetPosition().x:   # signal pads sit on the inboard side
+                    break
+            x = BOARD_W - 2.45
             MAIN[ref] = (x, y, rot)  # passives of the connector anchor on its final position
         put(ref, x, y, rot)
 
@@ -170,16 +188,47 @@ def main():
         fp.SetPosition(vec(22.5 + 2.4 * (i % 5), 4.8 + 2.6 * (i // 5)))
         fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
 
-    # Board outline
-    corners = [(0, 0), (BOARD_W, 0), (BOARD_W, BOARD_H), (0, BOARD_H)]
-    for i in range(4):
-        seg = pcbnew.PCB_SHAPE(board)
-        seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
-        seg.SetLayer(pcbnew.Edge_Cuts)
-        seg.SetStart(vec(*corners[i]))
-        seg.SetEnd(vec(*corners[(i + 1) % 4]))
-        seg.SetWidth(mm(0.1))
-        board.Add(seg)
+    # Board outline: rectangle with four corner reliefs round the case screw posts and the USB-C notch in the +x edge
+    import math
+
+    def seg(p, q):
+        e = pcbnew.PCB_SHAPE(board)
+        e.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        e.SetLayer(pcbnew.Edge_Cuts)
+        e.SetStart(vec(*p))
+        e.SetEnd(vec(*q))
+        e.SetWidth(mm(0.1))
+        board.Add(e)
+
+    def arc(p, m, q):
+        e = pcbnew.PCB_SHAPE(board)
+        e.SetShape(pcbnew.SHAPE_T_ARC)
+        e.SetLayer(pcbnew.Edge_Cuts)
+        e.SetArcGeometry(vec(*p), vec(*m), vec(*q))
+        e.SetWidth(mm(0.1))
+        board.Add(e)
+
+    t = math.sqrt(POST_R ** 2 - POST_C ** 2)      # where the relief circle meets the board edge
+    d = POST_C + POST_R / math.sqrt(2)             # arc midpoint, along the diagonal
+    W, H, yc = BOARD_W, BOARD_H, MAIN["J1"][1]
+    nb = W - NOTCH_BACK                            # notch back wall x
+    hw, fw = 4.725, 5.725                          # notch half width, mouth half width (last 0.5 mm)
+    # top edge (y = 0), left to right
+    corners = {  # (corner x, corner y, sx, sy): relief arc from the x-edge point to the y-edge point
+        "tl": (0, 0, 1, 1), "tr": (W, 0, -1, 1), "br": (W, H, -1, -1), "bl": (0, H, 1, -1)}
+    def cpt(c, ex, ey):
+        cx, cy, sx, sy = corners[c]
+        return (cx + sx * ex, cy + sy * ey)
+    for c in corners:
+        arc(cpt(c, t + POST_C, 0), cpt(c, d, d), cpt(c, 0, t + POST_C))
+    seg(cpt("tl", t + POST_C, 0), cpt("tr", t + POST_C, 0))
+    seg(cpt("tr", 0, t + POST_C), (W, yc - fw))
+    seg((W, yc - fw), (W - 0.5, yc - fw)); seg((W - 0.5, yc - fw), (W - 0.5, yc - hw))
+    seg((W - 0.5, yc - hw), (nb, yc - hw)); seg((nb, yc - hw), (nb, yc + hw))
+    seg((nb, yc + hw), (W - 0.5, yc + hw)); seg((W - 0.5, yc + hw), (W - 0.5, yc + fw))
+    seg((W - 0.5, yc + fw), (W, yc + fw)); seg((W, yc + fw), cpt("br", 0, t + POST_C))
+    seg(cpt("br", t + POST_C, 0), cpt("bl", t + POST_C, 0))
+    seg(cpt("bl", 0, t + POST_C), cpt("tl", 0, t + POST_C))
 
     # Antenna keep-out: no copper, vias, pours or parts over the module's antenna end, out to the board edge.
     # The depth is a placeholder (the antenna area of the land pattern plus margin); Espressif's Hardware Design

@@ -116,11 +116,14 @@ U5 = make("TPS62840DLC", "U", "OpenSki:TPS62840_DLC0008B_VSON-HR-8", [
 ], "TPS62840DLC")
 
 # ---------------------------------------------------------------- connectors and protection
-# J1: USB-C receptacle, standard USB-C pad names (footprint: GCT USB4105-xx-A, 16 pin); USB 2.0 and power only.
-usbc = [("A1", "GND"), ("B12", "GND"), ("A12", "GND"), ("B1", "GND"), ("A4", "VBUS"), ("B9", "VBUS"),
-        ("A9", "VBUS"), ("B4", "VBUS"), ("A5", "CC1"), ("B5", "CC2"), ("A6", "D+"), ("B6", "D+"),
-        ("A7", "D-"), ("B7", "D-"), ("A8", "SBU1"), ("B8", "SBU2"), ("SH", "SHIELD")]
-J1 = make("USB_C_USB2", "J", "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
+# J1: sealed mid-mount USB-C receptacle, Same Sky UJ20-C-H-G-MSMT-P16-TR-67 (IPX7, USB 2.0, 1.0 mm PCB, board notch).
+# Pad names follow the vendor footprint (SnapMagic KiCad model, kept out of git: see footprints/README.md), where the
+# VBUS and GND pairs are merged pads. USB 2.0 and power only.
+usbc = [("B12_A1", "GND"), ("A12_B1", "GND"), ("A4_B9", "VBUS"), ("B4_A9", "VBUS"),
+        ("A5", "CC1"), ("B5", "CC2"), ("A6", "D+"), ("B6", "D+"),
+        ("A7", "D-"), ("B7", "D-"), ("A8", "SBU1"), ("B8", "SBU2"),
+        ("SH1", "SHIELD"), ("SH2", "SHIELD"), ("SH3", "SHIELD"), ("SH4", "SHIELD")]
+J1 = make("USB_C_USB2", "J", "SameSky:SAMESKY_UJ20-C-H-G-MSMT-P16-TR-67",
           [(n, f, "nc" if f in ("SBU1", "SBU2") else "pass") for n, f in usbc], "USB-C")
 # D1: USBLC6-2SC6 (SOT-23-6) pinout: 1 IO1, 2 GND, 3 IO2, 4 IO2, 5 VBUS, 6 IO1. Verify against the part's datasheet.
 D1 = make("USBLC6-2SC6", "D", "Package_TO_SOT_SMD:SOT-23-6", [
@@ -134,9 +137,9 @@ L1 = make("L", "L", "Inductor_SMD:L_0603_1608Metric", [(1, "1", "pass"), (2, "2"
 
 # ---------------------------------------------------------------- wiring
 # USB-C and protection
-for pin in ("A1", "B12", "A12", "B1", "SH"):
+for pin in ("B12_A1", "A12_B1", "SH1", "SH2", "SH3", "SH4"):
     J1[pin] += GND
-for pin in ("A4", "B9", "A9", "B4"):
+for pin in ("A4_B9", "B4_A9"):
     J1[pin] += VBUS
 J1["A5"] += CC1
 J1["B5"] += CC2

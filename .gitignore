@@ -31,3 +31,11 @@ hardware/datasheets/*.pdf
 # KiCad per-user project state
 *.kicad_prl
 hardware/board/fp-info-cache
+
+# Generated fabrication package
+hardware/fab/out/
+
+# Vendor CAD under SnapMagic licence: not redistributable standalone
+hardware/datasheets/*.zip
+hardware/datasheets/samesky_kicad/
+hardware/board/footprints/SameSky.pretty/

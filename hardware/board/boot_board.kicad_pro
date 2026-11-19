@@ -4,16 +4,52 @@
       "rules": {
         "min_clearance": 0.15,
         "min_hole_clearance": 0.1,
-        "min_copper_edge_clearance": 0.3,
+        "min_copper_edge_clearance": 0.15,
         "min_track_width": 0.15
       }
     }
   },
-  "meta": { "filename": "boot_board.kicad_pro", "version": 3 },
+  "meta": {
+    "filename": "boot_board.kicad_pro",
+    "version": 3
+  },
   "net_settings": {
     "classes": [
-      { "name": "Default", "clearance": 0.15, "track_width": 0.2, "via_diameter": 0.6, "via_drill": 0.3 }
+      {
+        "name": "Default",
+        "clearance": 0.15,
+        "track_width": 0.2,
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      },
+      {
+        "name": "Power",
+        "clearance": 0.15,
+        "track_width": 0.3,
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      }
     ],
-    "meta": { "version": 3 }
+    "meta": {
+      "version": 3
+    },
+    "netclass_patterns": [
+      {
+        "netclass": "Power",
+        "pattern": "VBUS"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "VBAT"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "SYS"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "3V3"
+      }
+    ]
   }
 }
