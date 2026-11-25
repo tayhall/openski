@@ -22,8 +22,8 @@ comp_h = 4.4;                 // tallest part above the PCB: now the JST PH batt
 usb_front = 1.3;              // cavity end past the board edge: the flange stands 1.39 out, so the sealing ring is squeezed about 0.1 mm
 usb_axis = 0.89;              // connector axis above the board top face
 usb_y = 14.4;                 // connector centre along the board edge (KiCad y; make_pcb.py MAIN["J1"])
-cell_x0 = 10;                 // cell start, board x
-cell_l = 40; cell_w = 25; cell_t = 5.0;   // 502540 pouch
+cell_x0 = 15;                 // cell start, board x (30 mm cell centred in the 10 to 50 free span)
+cell_l = 30; cell_w = 20; cell_t = 7.0;   // EEMB LP702030 pouch, 350 mAh (7.0 x 20 x 30 mm nominal; real cells swell, check a sample)
 clear_xy = 1.0;               // gap round the PCB
 air_z = 1.2;                  // headroom above the tallest part (also keeps the lid gasket groove above the connector recess)
 cell_gap = 0.8;               // cell top to board underside (connector body hangs 0.2 below the board)
