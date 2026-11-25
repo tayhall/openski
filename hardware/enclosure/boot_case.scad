@@ -4,6 +4,10 @@
 // (UJ20-C-H-G-MSMT-P16-TR-67) in a notch in the +x edge; its sealing flange stands 1.5 mm past the board edge and
 // seals against the inside of the +x end wall. The cell (40 x 25) sits under board x 10 to 50, which keeps it off the
 // antenna end (board x 0 to 6.5) and out of the connector notch (board x > 50.7).
+// Revision 3 (25 Nov 2026): styling only, the inside (cavity, ribs, USB-C and button openings) is unchanged. Rounded
+// outer edges, label recess on the lid, and the four M2 screws now enter from the underside (against the boot, so they are
+// not visible): the screw posts hang from the lid and the floor has counterbored holes. Intended finish: nylon (MJF),
+// dyed black and bead-blasted. Screw: M2 x 6 to 8, pan head, non-ferrous.
 // Draft geometry from datasheet dimensions. Not test-fitted to a real board or cell: print one and check before ordering more.
 //
 // Render one part:  openscad -D 'part="base"' -o base.stl boot_case.scad
@@ -25,7 +29,9 @@ air_z = 1.2;                  // headroom above the tallest part (also keeps the
 cell_gap = 0.8;               // cell top to board underside (connector body hangs 0.2 below the board)
 lug_h = 4.5;                  // strap lugs are low so the USB-C plug body clears them (port axis is about 9.3 up)
 wall = 2.15;                  // vendor case drawing: 2.15 at the USB-C opening
-floor_t = 1.6;
+floor_t = 2.2;                // 1.0 mm left under the screw-head counterbores
+corner_r = 3.0;               // outer vertical corner radius
+edge_r = 1.2;                 // outer edge fillet (bottom of base, outer face of lid)
 lid_t = 1.6;
 lug = 6.0;                    // strap lug length beyond each end of the body
 strap_w = 20; strap_slot = 3.2;
@@ -45,8 +51,15 @@ out_w = in_w + 2 * wall;
 total_h = floor_t + in_h + lid_t;
 echo(str("outer ", out_l + 2 * lug, " x ", out_w, " x ", total_h, " mm (body ", out_l, " x ", out_w, ")"));
 
-module rbox(l, w, h, r = 2.5) {
-  hull() for (x = [r, l - r], y = [r, w - r]) translate([x, y, 0]) cylinder(r = r, h = h, $fn = 32);
+// box with rounded vertical corners and a fillet round the z = 0 edge (needs r >= 2 * e); top is flat
+module rbox(l, w, h, r = corner_r, e = edge_r) {
+  intersection() {
+    hull() for (x = [r, l - r], y = [r, w - r]) translate([x, y, e]) {
+      cylinder(r = r, h = max(h - e, 0.01), $fn = 48);
+      rotate_extrude($fn = 48) translate([r - e, 0]) circle(r = e, $fn = 24);
+    }
+    translate([0, 0, 0]) cube([l, w, h]);
+  }
 }
 
 // four screw posts, inside the cavity corners
@@ -61,7 +74,7 @@ module body_outline(h) {
   union() {
     rbox(out_l, out_w, h);
     for (s = [-1, 1]) translate([s < 0 ? -lug : out_l - 2, out_w / 2 - strap_w / 2 - 2, 0])
-      rbox(lug + 2, strap_w + 4, lug_h, 2);
+      rbox(lug + 2, strap_w + 4, lug_h, 2.4, 1.1);
   }
 }
 
@@ -82,8 +95,6 @@ module base() {
         // cavity
         translate([lug + wall, wall, floor_t]) cube([in_l, in_w, in_h + 1]);
       }
-      // screw posts, nearly up to the rim
-      posts() translate([0, 0, floor_t - 0.01]) cylinder(d = boss_d, h = in_h - 0.2 + 0.01, $fn = 24);
     }
     // strap slots through the lugs, across y
     for (x = [(lug - strap_slot) / 2, out_l + lug + (lug - strap_slot) / 2])  // centred in the free length of each lug
@@ -106,16 +117,24 @@ module base() {
         cube([out_l - wall + gasket_w, out_w - wall + gasket_w, gasket_h + 1]);
         translate([gasket_w, gasket_w, -1]) cube([out_l - wall - gasket_w, out_w - wall - gasket_w, gasket_h + 3]);
       }
-    // screw holes down the posts (drilled after the posts are in place)
-    posts() translate([0, 0, floor_t + in_h - 7]) cylinder(d = screw_d * 0.85, h = 8, $fn = 20);
+    // screw holes through the floor, with a counterbore on the underside for the head (M2 pan head, 3.8 mm)
+    posts() {
+      translate([0, 0, -1]) cylinder(d = screw_d + 0.4, h = floor_t + 2, $fn = 20);
+      translate([0, 0, -1]) cylinder(d = 4.4, h = 2.2, $fn = 24);
+    }
   }
 }
 
 module lid() {
   difference() {
     translate([lug, 0, 0]) rbox(out_l, out_w, lid_t);
-    posts() translate([0, 0, -1]) cylinder(d = screw_d + 0.4, h = lid_t + 2, $fn = 20);
-    posts() translate([0, 0, lid_t - 0.8]) cylinder(d = screw_d * 2.0, h = 1, $fn = 20);
+    // shallow recess on the outer face for a label or engraved logo
+    translate([lug + out_l / 2 - 15, out_w / 2 - 6, -0.01]) cube([30, 12, 0.45]);
+  }
+  // screw posts hang from the lid down to 0.2 mm above the floor; the screw enters from the underside into a pilot hole in the tip
+  posts() translate([0, 0, lid_t - 0.01]) difference() {
+    cylinder(d = boss_d, h = in_h - 0.2 + 0.01, $fn = 24);
+    translate([0, 0, in_h - 0.2 - 6]) cylinder(d = screw_d * 0.85, h = 7, $fn = 20);
   }
   // gasket rib that presses into the base groove
   translate([lug + wall / 2 - gasket_w / 2 + 0.1, wall / 2 - gasket_w / 2 + 0.1, lid_t - 0.01])

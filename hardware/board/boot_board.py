@@ -133,7 +133,9 @@ BT1 = make("Battery_1S_NTC", "J", "Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P
            [(1, "BAT+", "pass"), (2, "BAT-", "pass"), (3, "NTC", "pass"), ("MP", "MP", "pass")], "1S LiPo + NTC")
 SW1 = make("SW_Push", "SW", "Button_Switch_SMD:Panasonic_EVQPUJ_EVQPUA", [(1, "1", "pass"), (2, "2", "pass")], "SW_Push")
 LED1 = make("LED", "D", "LED_SMD:LED_0402_1005Metric", [(1, "K", "pass"), (2, "A", "pass")], "LED")
-L1 = make("L", "L", "Inductor_SMD:L_0603_1608Metric", [(1, "1", "pass"), (2, "2", "pass")], "2.2uH")
+L1 = make("L", "L", "Inductor_SMD:L_Murata_DFE201610P", [(1, "1", "pass"), (2, "2", "pass")], "2.2uH")
+# D3: unidirectional TVS on VBUS (SMF5.0A, SOD-123F: pin 1 cathode, pin 2 anode) against hot-plug and ESD surges ahead of the charger
+D3 = make("SMF5.0A", "D", "Diode_SMD:D_SOD-123F", [(1, "K", "pass"), (2, "A", "pass")], "SMF5.0A")
 
 # ---------------------------------------------------------------- wiring
 # USB-C and protection
@@ -153,6 +155,8 @@ D1[3] += USB_DN
 D1[4] += USB_DN
 D1[2] += GND
 D1[5] += VBUS
+D3["K"] += VBUS
+D3["A"] += GND
 for cc in (CC1, CC2):
     r = R("5.1k")
     r[1] += cc

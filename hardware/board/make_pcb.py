@@ -59,11 +59,16 @@ ANCHOR = {
     "C1": "U4", "C2": "U4", "C3": "U4", "C4": "U5", "C5": "U5", "C6": "U1", "C7": "U1", "C8": "U1", "C9": "U1",
     "C10": "U2", "C11": "U2", "C12": "U3", "C13": "U3", "C14": "U3",
     "R1": "J1", "R2": "J1", "R3": "U4", "R4": "U4", "R5": "U5", "R6": "U1", "R7": "U1", "R8": "D2",
-    "R9": "U1", "R10": "U1", "R11": "U2", "R12": "U2",
+    "R9": "U1", "R10": "U1", "R11": "U2", "R12": "U2", "D3": "U4",
 }
 # Spots just outside the module footprint for its passives, then a ring search around each anchor
 HINT = {"C6": (24.3, 11.0), "C7": (8.2, 24.0), "C8": (10.4, 24.0), "C9": (24.3, 17.0), "R6": (24.3, 9.0),
         "R7": (24.3, 19.0), "R9": (24.3, 21.0), "R10": (24.3, 7.0)}
+
+
+FIDUCIALS = [(12.0, 2.0), (50.0, 2.0), (26.0, 27.1)]   # board x, y
+MARKING = ["OPENSKI BOOT", "REV 2  2026-11"]
+MARK_POS = (40.0, 11.0)   # underside silkscreen, between the test pads and the USB-C notch
 
 
 def load_footprint(fp_id):
@@ -245,6 +250,41 @@ def main():
     for cx, cy in ((0.0, 0.0), (ANTENNA_DEPTH, 0.0), (ANTENNA_DEPTH, BOARD_H), (0.0, BOARD_H)):
         zone.AppendCorner(vec(cx, cy), -1)
     board.Add(zone)
+
+    # Three fiducials on the top side for the placement machine (1 mm copper dot, 2 mm mask opening), clear of parts and the keep-out
+    for i, (fx, fy) in enumerate(FIDUCIALS, 1):
+        fid = load_footprint("Fiducial:Fiducial_1mm_Mask2mm")
+        fid.SetReference(f"FID{i}")
+        fid.SetValue("Fiducial")
+        fid.SetPosition(vec(fx, fy))
+        if overlaps(fid.GetBoundingBox(False), placed_boxes, 0.3):
+            sys.exit(f"fiducial FID{i} at ({fx}, {fy}) overlaps a part: pick another spot in FIDUCIALS")
+        board.Add(fid)
+        ko = pcbnew.ZONE(board)                      # no tracks, vias or pour inside the 2 mm mask opening (plus margin)
+        ko.SetIsRuleArea(True)
+        ko_layers = pcbnew.LSET()
+        ko_layers.AddLayer(pcbnew.F_Cu)
+        ko.SetLayerSet(ko_layers)
+        ko.SetDoNotAllowTracks(True)
+        ko.SetDoNotAllowVias(True)
+        ko.SetDoNotAllowZoneFills(True)
+        ko.SetDoNotAllowPads(False)
+        ko.SetDoNotAllowFootprints(False)
+        ko.SetZoneName(f"fiducial_keepout_{i}")
+        for dx, dy in ((-1.3, -1.3), (1.3, -1.3), (1.3, 1.3), (-1.3, 1.3)):
+            ko.AppendCorner(vec(fx + dx, fy + dy), -1)
+        board.Add(ko)
+
+    # Board name and revision on the underside silkscreen (mirrored so it reads from the back)
+    for k, line in enumerate(MARKING):
+        txt = pcbnew.PCB_TEXT(board)
+        txt.SetText(line)
+        txt.SetLayer(pcbnew.B_SilkS)
+        txt.SetMirrored(True)
+        txt.SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
+        txt.SetTextThickness(mm(0.15))
+        txt.SetPosition(vec(MARK_POS[0], MARK_POS[1] + 1.4 * k))
+        board.Add(txt)
 
     out = os.path.join(HERE, "boot_board.kicad_pcb")
     pcbnew.SaveBoard(out, board)
