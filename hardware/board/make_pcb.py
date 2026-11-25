@@ -50,7 +50,7 @@ MAIN = {
     "L1": (45.6, 26.0, 0),
     "J1": (None, 14.4, 90),   # x chosen so the connector's PCB-edge line (footprint y = +2.45) sits on the board edge
     "D1": (41.0, 14.0, 0),
-    "J2": (31.5, 24.0, 0),
+    "J2": (31.5, 19.5, 0),
     "SW1": (19.2, 25.5, 0),
     "D2": (11.4, 25.8, 0),
 }
@@ -59,14 +59,14 @@ ANCHOR = {
     "C1": "U4", "C2": "U4", "C3": "U4", "C4": "U5", "C5": "U5", "C6": "U1", "C7": "U1", "C8": "U1", "C9": "U1",
     "C10": "U2", "C11": "U2", "C12": "U3", "C13": "U3", "C14": "U3",
     "R1": "J1", "R2": "J1", "R3": "U4", "R4": "U4", "R5": "U5", "R6": "U1", "R7": "U1", "R8": "D2",
-    "R9": "U1", "R10": "U1", "R11": "U2", "R12": "U2", "D3": "U4",
+    "R9": "U1", "R10": "U1", "R11": "U2", "R12": "U2", "D3": "U4", "RT1": "J2",
 }
 # Spots just outside the module footprint for its passives, then a ring search around each anchor
-HINT = {"C6": (24.3, 11.0), "C7": (8.2, 24.0), "C8": (10.4, 24.0), "C9": (24.3, 17.0), "R6": (24.3, 9.0),
+HINT = {"RT1": (36.0, 19.0), "C6": (24.3, 11.0), "C7": (8.2, 24.0), "C8": (10.4, 24.0), "C9": (24.3, 17.0), "R6": (24.3, 9.0),
         "R7": (24.3, 19.0), "R9": (24.3, 21.0), "R10": (24.3, 7.0)}
 
 
-FIDUCIALS = [(12.0, 2.0), (50.0, 2.0), (26.0, 27.1)]   # board x, y
+FIDUCIALS = [(12.0, 2.0), (50.0, 2.0), (6.5, 27.2)]   # board x, y
 MARKING = ["OPENSKI BOOT", "REV 2  2026-11"]
 MARK_POS = (40.0, 11.0)   # underside silkscreen, between the test pads and the USB-C notch
 

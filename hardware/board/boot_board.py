@@ -129,8 +129,14 @@ J1 = make("USB_C_USB2", "J", "SameSky:SAMESKY_UJ20-C-H-G-MSMT-P16-TR-67",
 D1 = make("USBLC6-2SC6", "D", "Package_TO_SOT_SMD:SOT-23-6", [
     (1, "IO1", "pass"), (2, "GND", "pwr"), (3, "IO2", "pass"), (4, "IO2", "pass"), (5, "VBUS", "pwr"),
     (6, "IO1", "pass")], "USBLC6-2SC6")
-BT1 = make("Battery_1S_NTC", "J", "Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal",
-           [(1, "BAT+", "pass"), (2, "BAT-", "pass"), (3, "NTC", "pass"), ("MP", "MP", "pass")], "1S LiPo + NTC")
+# J2: JST PH 2-pin side-entry SMD header (S2B-PH-SM4-TB), the plug most off-the-shelf 1S LiPo packs use. Cells with this plug
+# have no thermistor, so the NTC is on the board (RT1, below the module side of the cell). PLUG POLARITY VARIES BETWEEN
+# SELLERS: set PIN1_IS_POSITIVE from the datasheet of the cell actually bought and check the plug with a meter before first connection.
+PIN1_IS_POSITIVE = True
+BT1 = make("Battery_1S", "J", "Connector_JST:JST_PH_S2B-PH-SM4-TB_1x02-1MP_P2.00mm_Horizontal",
+           [(1, "PIN1", "pass"), (2, "PIN2", "pass"), ("MP", "MP", "pass")], "1S LiPo")
+# RT1: 10 kohm NTC, beta 3435 K (Murata NCP15XH103F03RC, B25/85 3434 K), charger TS/MR to GND; sits over the cell, which is 0.8 mm below the board
+RT1 = make("NTC_10k", "RT", "Resistor_SMD:R_0402_1005Metric", [(1, "1", "pass"), (2, "2", "pass")], "NTC_10k")
 SW1 = make("SW_Push", "SW", "Button_Switch_SMD:Panasonic_EVQPUJ_EVQPUA", [(1, "1", "pass"), (2, "2", "pass")], "SW_Push")
 LED1 = make("LED", "D", "LED_SMD:LED_0402_1005Metric", [(1, "K", "pass"), (2, "A", "pass")], "LED")
 L1 = make("L", "L", "Inductor_SMD:L_Murata_DFE201610P", [(1, "1", "pass"), (2, "2", "pass")], "2.2uH")
@@ -177,10 +183,11 @@ r = R("18k"); r[1] += ILIM; r[2] += GND       # VBATREG 4.2 V, input limit 500 m
 c = C("1uF", "Capacitor_SMD:C_0603_1608Metric"); c[1] += VBUS; c[2] += GND   # CIN >= 1 uF, 25 V rated
 c = C("10uF", "Capacitor_SMD:C_0805_2012Metric"); c[1] += SYS; c[2] += GND   # CSYS 10 uF nominal
 c = C("1uF"); c[1] += VBAT; c[2] += GND                                        # CBAT >= 1 uF
-BT1[1] += VBAT
-BT1[2] += GND
-BT1[3] += NTC
+BT1[1 if PIN1_IS_POSITIVE else 2] += VBAT
+BT1[2 if PIN1_IS_POSITIVE else 1] += GND
 BT1["MP"] += GND
+RT1[1] += NTC
+RT1[2] += GND
 
 # U5 buck, 3.3 V
 U5["VIN"] += SYS
@@ -296,8 +303,8 @@ def check():
     same_net(U5["VOS"], U1["3V3"], "buck output to module 3V3")
     same_net(U5["VOS"], U2["VDD"], "buck output to LSM6DSOX VDD")
     same_net(U5["VOS"], U3["Vdd"], "buck output to LIS3MDL Vdd")
-    same_net(U4["TS/MR"], BT1[3], "charger TS to cell NTC")
-    same_net(U4["BAT"], BT1[1], "charger BAT to cell +")
+    same_net(U4["TS/MR"], RT1[1], "charger TS to the NTC")
+    same_net(U4["BAT"], BT1[1 if PIN1_IS_POSITIVE else 2], "charger BAT to cell +")
     same_net(U2["SDO/SA0"], U2[6], "LSM6DSOX address strap to GND (0x6A)")
     same_net(U3["SDO/SA1"], U3[3], "LIS3MDL address strap to GND (0x1C)")
     same_net(U2["CS"], U2["VDDIO"], "LSM6DSOX CS high (I2C mode)")

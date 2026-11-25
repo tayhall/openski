@@ -18,7 +18,7 @@ part = "assembly";
 
 // ---- inputs (mm) ----
 pcb_l = 56;  pcb_w = 28;  pcb_t = 1.0;
-comp_h = 3.2;                 // tallest part above the PCB (USB-C body 2.96 above the board top)
+comp_h = 4.4;                 // tallest part above the PCB: now the JST PH battery header J2 (4.4 mm ASSUMED from memory of the S2B-PH-SM4-TB drawing, check its datasheet); the USB-C body is 2.96
 usb_front = 1.3;              // cavity end past the board edge: the flange stands 1.39 out, so the sealing ring is squeezed about 0.1 mm
 usb_axis = 0.89;              // connector axis above the board top face
 usb_y = 14.4;                 // connector centre along the board edge (KiCad y; make_pcb.py MAIN["J1"])
