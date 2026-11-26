@@ -7,7 +7,10 @@
 // Revision 3 (25 Nov 2026): styling only, the inside (cavity, ribs, USB-C and button openings) is unchanged. Rounded
 // outer edges, label recess on the lid, and the four M2 screws now enter from the underside (against the boot, so they are
 // not visible): the screw posts hang from the lid and the floor has counterbored holes. Intended finish: nylon (MJF),
-// dyed black and bead-blasted. Screw: M2 x 6 to 8, pan head, non-ferrous.
+// dyed black and bead-blasted. Screw: M2 x 6 pan head, non-ferrous (floor 1.0 + 0.2 gap + 4.8 engaged in the 6 mm pilot).
+// Revision 4 (26 Nov 2026): PCBWay rejected the base for walls under 1 mm (gasket groove in a 2.15 wall left 0.48): wall is now
+// 3.7 (groove 1.2 + 1.25 each side), the flange pocket leaves a 1.2 web and a 0.85 lip each side of the plug slot, and the wire pocket leaves 1.9. Taller header (5.5), a
+// cell bay sized from the EEMB datasheet maxima, bigger LED hole. Outer 77.7 x 37.4 x 20.1.
 // Draft geometry from datasheet dimensions. Not test-fitted to a real board or cell: print one and check before ordering more.
 //
 // Render one part:  openscad -D 'part="base"' -o base.stl boot_case.scad
@@ -18,17 +21,17 @@ part = "assembly";
 
 // ---- inputs (mm) ----
 pcb_l = 56;  pcb_w = 28;  pcb_t = 1.0;
-comp_h = 4.4;                 // tallest part above the PCB: now the JST PH battery header J2 (4.4 mm ASSUMED from memory of the S2B-PH-SM4-TB drawing, check its datasheet); the USB-C body is 2.96
+comp_h = 5.5;                 // tallest part above the PCB: JST PH header S2B-PH-SM4-TB, 5.5 mm from the JST PH catalogue drawing (rev 4; rev 3 wrongly assumed 4.4). ESP32-S3-MINI-1 is 2.4, USB-C body 2.96, EVQ-PUJ02K 1.65.
 usb_front = 1.3;              // cavity end past the board edge: the flange stands 1.39 out, so the sealing ring is squeezed about 0.1 mm
 usb_axis = 0.89;              // connector axis above the board top face
 usb_y = 14.4;                 // connector centre along the board edge (KiCad y; make_pcb.py MAIN["J1"])
-cell_x0 = 15;                 // cell start, board x (30 mm cell centred in the 10 to 50 free span)
-cell_l = 30; cell_w = 20; cell_t = 7.0;   // EEMB LP702030 pouch, 350 mAh (7.0 x 20 x 30 mm nominal; real cells swell, check a sample)
+cell_x0 = 10;                 // bay start, board x: free span between the antenna-end ribs and the USB-C ribs is board x 10 to 50
+cell_l = 40; cell_w = 22; cell_t = 7.8;   // bay for the EEMB LP702030: datasheet maxima 7.3 x 20.5 x 31 (32 with tab) plus 0.5 swell on thickness, plus room for a protection board / plug at the tab end
 clear_xy = 1.0;               // gap round the PCB
 air_z = 1.2;                  // headroom above the tallest part (also keeps the lid gasket groove above the connector recess)
 cell_gap = 0.8;               // cell top to board underside (connector body hangs 0.2 below the board)
 lug_h = 4.5;                  // strap lugs are low so the USB-C plug body clears them (port axis is about 9.3 up)
-wall = 2.15;                  // vendor case drawing: 2.15 at the USB-C opening
+wall = 3.7;                   // rev 4: gasket groove (1.2) plus 1.25 mm of material each side, PCBWay needs >= 1 mm everywhere (was 2.15, left 0.48)
 floor_t = 2.2;                // 1.0 mm left under the screw-head counterbores
 corner_r = 3.0;               // outer vertical corner radius
 edge_r = 1.2;                 // outer edge fillet (bottom of base, outer face of lid)
@@ -38,8 +41,8 @@ strap_w = 20; strap_slot = 3.2;
 screw_d = 2.0; boss_d = 4.4;  // M2 brass screws, non-ferrous (the magnetometer is near)
 gasket_w = 1.2; gasket_h = 0.8;
 usb_w = 8.7; usb_h = 3.1;     // through-slot for the plug (receptacle tongue 8.34 x 2.56)
-ring_w = 10.2; ring_h = 4.4; ring_d = 1.3;  // counterbore on the inside for the sealing flange (9.93 wide, case drawing 4.34 tall)
-led_d = 1.6;
+ring_w = 10.4; ring_h = 4.4; ring_d = wall - 1.2;  // counterbore on the inside for the sealing flange (9.93 wide, case drawing 4.34 tall)
+led_d = 2.4;
 btn_d = 3.6;
 
 // ---- derived ----
@@ -111,6 +114,11 @@ module base() {
       rotate([-90, 0, 0]) cylinder(d = led_d, h = wall + 2, $fn = 24);
     translate([lug + wall + clear_xy + 19.2, -1, floor_t + cell_t + cell_gap + pcb_t + 1.5])
       rotate([-90, 0, 0]) cylinder(d = btn_d, h = wall + 2, $fn = 24);
+    // wire pocket: the JST PH plug mates towards the -y wall (opening at board y about 24.5) and its two wires turn down past the
+    // board edge to the cell, so the 1.0 mm edge gap is widened to 2.8 mm over board x 25.5 to 37.5. Stops 1.6 mm below the rim so
+    // it never meets the gasket groove, and leaves 1.9 mm of wall.
+    translate([lug + wall + clear_xy + 25.5, wall - 1.8, floor_t])
+      cube([12, 1.8 + 0.01, in_h - air_z - 0.4]);
     // gasket groove in the rim
     translate([lug + wall / 2 - gasket_w / 2, wall / 2 - gasket_w / 2, floor_t + in_h - gasket_h])
       difference() {
@@ -149,6 +157,8 @@ module ghosts() {
   bx = lug + wall + clear_xy; by = wall + clear_xy; bz = floor_t + cell_t + cell_gap;
   %translate([bx + cell_x0, by + (pcb_w - cell_w) / 2, floor_t]) cube([cell_l, cell_w, cell_t]);
   %translate([bx, by, bz]) cube([pcb_l, pcb_w, pcb_t]);
+  // J2 header (7.9 wide, 9.6 deep from the JST catalogue, 5.5 tall) centred at board (31.5, 19.5); opening towards board y = 28
+  %translate([bx + 31.5 - 3.95, by + (pcb_w - 19.5) - 4.5, bz + pcb_t]) cube([7.9, 9.6, 5.5]);
   // connector body: 4.14 tall, axis usb_axis above the board top, front usb_front past the edge, 7.6 long
   %translate([bx + pcb_l + usb_front - 7.6, by + (pcb_w - 14.7) - 4.4, bz + pcb_t + usb_axis - 2.07]) cube([7.6, 8.8, 4.14]);
 }
