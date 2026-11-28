@@ -1,5 +1,5 @@
 // OpenSki compact strap pod ("watch case"), CASE FIRST, electronics retrofitted later (28 Nov 2026).
-// One small printable two-part case with a 21 mm strap channel under the base. The cavity is sized to take EITHER
+// One small printable two-part case with a 26 mm strap channel under the base. The cavity is sized to take EITHER
 //   (A) a coin-cell nRF54L15 board stack: 34 x 30 mm board, CR2450 + holder 6.5 mm, module on top, or
 //   (B) a XIAO ESP32-S3 (21 x 17.8 mm) stacked on a flat 5 x 20 x 30 mm LiPo, with an optional USB-C window in one end wall.
 // The current rev 2.2 board (56 x 28 mm, 14 mm stack) does NOT fit: use boot_case_strap.scad for that one.
@@ -17,14 +17,14 @@ part = "assembly";
 usb = false;
 
 // ---- cavity (the retrofit envelope) ----
-in_l = 40;  in_w = 34;  in_h = 11;
+in_l = 44;  in_w = 34;  in_h = 11;
 wall = 2.4;  floor_t = 2.0;  lid_t = 2.0;
 corner_r = 5;  edge_r = 1.2;
 gasket_t = 0.8;
 
 // ---- strap ----
-strap_w = 20;  strap_t = 2.0;            // ASSUMED: 20 mm strap, up to 2.0 mm thick
-chan_w = strap_w + 1;  rail_h = strap_t + 0.4;  rail_w = 4.5;
+strap_w = 25;  strap_t = 2.0;            // 25 mm (1 inch) strap such as a Voile strap; thickness ASSUMED, up to 2.0 mm
+chan_w = strap_w + 1;  rail_h = strap_t + 0.4;  rail_w = 4.0;
 
 // ---- fixings ----
 screw_d = 2.0;  boss_d = 4.4;
