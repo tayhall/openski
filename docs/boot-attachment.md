@@ -16,10 +16,21 @@ Our `docs/poc-plan.md` decision is the top of the boot cuff near the calf; the `
 2. **Clip onto the power strap (Carv 2 route, not built):** a hooked clip on the pod back grips the power strap. No extra strap, no circumference to
    fit, proven by Carv, but needs a clip designed around the strap's width and thickness, which are unknown here.
 
+## Design envelope: any ski boot (decided 28 Nov 2026)
+The pod must fit any boot, so it is designed for a cuff or strap-loop diameter of **10 to 35 cm, nominal 15 cm** (the user's range, not measured from boots).
+| Diameter | Loop length (circumference) | Short axis rock (38.8 mm pod, E) |
+|---|---|---|
+| 10 cm | 31 cm | 3.9 mm |
+| 15 cm (nominal) | 47 cm | about 2.5 mm |
+| 20 cm | 63 cm | 1.9 mm |
+| 35 cm | 110 cm | 1.1 mm |
+(rock = how far the pod's long edges sit off the boot on a cylinder; the strap takes up the gap. The pod's long axis runs up the leg, where the boot is straight, so only the short axis matters.)
+Strap length needed is the loop plus about 10 to 15 cm for the buckle or overlap: roughly 45 cm at the small end, 60 to 65 cm at 15 cm, 125 cm at 35 cm. One strap cannot do the whole range without a long dangling tail, so plan **two strap lengths**: a short one (about 70 cm, covers 10 to 19 cm) and a long one (about 125 cm, covers 18 to 35 cm), or one hook-and-loop wrap strap long enough to be doubled back on itself. A stretchy hook-and-loop strap also absorbs some of the spread.
+The whole range can be tested without a boot: wrap the strap round a 100 mm, a 150 mm and a 350 mm cylinder (pipe, bucket, bin).
+
 ## The strap
 Needs: about 25 mm wide, up to 2.0 mm thick (ASSUMED), no sewing, tough in the cold, long enough for the cuff.
-- **Length:** one reviewer measured a loosely buckled cuff top at about 18 in (46 cm); a typical boot is designed for calves up to 15 to 16 in (38 to 41 cm)
-  (secondary sources, one boot, a rough benchmark). A 63 cm (25 in) strap gives about 17 cm of slack at 46 cm, enough to thread through the pod and the buckle.
+- **Length:** see the design envelope above. For reference, one reviewer measured a loosely buckled cuff top at about 18 in (46 cm) and boots are made for calves up to about 15 to 16 in (38 to 41 cm), consistent with the 15 cm nominal. A 63 cm (25 in) strap covers roughly 10 to 15 cm diameter.
 - **Candidate:** a 25 in (63 cm), 25 mm nylon strap with a nylon cam buckle (Voile style), about GBP 8 to 10. Alternatively a 25 mm hook-and-loop wrap.
   Sewn buckle on one end only: thread the free end through the pod channel, so the buckle never has to pass through it.
 - Not yet known: the real webbing thickness of any candidate. Measure before freezing `rail_h`.
@@ -34,4 +45,4 @@ Needs: about 25 mm wide, up to 2.0 mm thick (ASSUMED), no sewing, tough in the c
   cuff top rim, just above or below the power strap, or directly on the power strap. An anti-slip TPU or silicone pad under the pod would help.
 - **Buckle clearance** with the boot's own buckles and power strap: test on the real boot.
 - **Rocking on the curve:** the short axis is 38 mm; on a 60 mm radius cuff that is about 3 mm.
-- **The strap-position measurements still needed from the real boot:** cuff circumference at the intended spot, power-strap width and thickness, and the room between the top buckle and the power strap.
+- **Boot dimensions are not needed for the case**, which is designed for the 10 to 35 cm range. The power-strap clip route would still need typical power-strap widths and thicknesses across brands, which I have not found.
