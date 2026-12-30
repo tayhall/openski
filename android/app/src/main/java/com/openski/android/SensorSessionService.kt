@@ -791,6 +791,8 @@ class SensorSessionService : Service() {
             if (status.result == 0 && transfer.validator.next < transfer.validator.expected) {
                 transfer.lastRewindMs = 0
                 rewindDownload(side, transfer)
+                // The stall timer was cancelled above: without it a lost resend would hang the upload.
+                if (transfers[side] === transfer) armTransferTimeout(side)
                 return
             }
             if (!transfer.validator.complete(status)) { retryFlash(side, "Incomplete download; flash retained"); return }
