@@ -1,0 +1,85 @@
+# Tests, builds and publishes the app and the boot firmware, so both can be updated from a phone
+# (docs/superpowers/specs/2026-12-30-phone-updates-design.md). Never creates include/wifi_config.h: releases are
+# public and must carry no passwords. Without the two signing secrets it still tests and builds, but publishes nothing.
+name: release
+
+on:
+  push:
+    branches: [main, "feat/**", "claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      OPENSKI_BUILD_NUMBER: ${{ github.run_number }}
+      OPENSKI_VERSION_CODE: ${{ github.run_number }}
+      DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+      FIRMWARE_SIGNING_KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "21"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: build-${{ hashFiles('platformio.ini', 'android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+      - run: pip install platformio==6.2.0
+
+      - name: Firmware host tests
+        run: pio test -e native
+      - name: Firmware and app agree
+        run: tools/check-fixtures.sh
+
+      - name: Signing keys
+        id: keys
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_B64" ] || [ -z "$FIRMWARE_SIGNING_KEY" ]; then
+            echo "::warning::Signing secrets are not set: building without publishing"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          printf '%s\n' "$FIRMWARE_SIGNING_KEY" > "$RUNNER_TEMP/firmware.pem"
+          # A release the boots would refuse is worse than none.
+          openssl ec -in "$RUNNER_TEMP/firmware.pem" -pubout 2>/dev/null > "$RUNNER_TEMP/public.pem"
+          sed -n '/BEGIN PUBLIC KEY/,/END PUBLIC KEY/p' include/update_key.h | sed 's/.*-----BEGIN/-----BEGIN/; s/KEY-----.*/KEY-----/' \
+            | diff - "$RUNNER_TEMP/public.pem" || { echo "::error::FIRMWARE_SIGNING_KEY does not match include/update_key.h"; exit 1; }
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: App
+        working-directory: android
+        run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Boot firmware
+        run: pio run -e xiao-boot
+
+      - name: Publish
+        if: steps.keys.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/app.apk
+          cp .pio/build/xiao-boot/firmware.bin out/xiao-boot.bin
+          tools/sign_firmware.sh xiao-boot "$OPENSKI_BUILD_NUMBER" out/xiao-boot.bin "$RUNNER_TEMP/firmware.pem" out/xiao-boot.sig
+          build="$(git rev-parse --short HEAD) $(date -u +%F)"
+          python3 tools/make_manifest.py out "$build" "$OPENSKI_BUILD_NUMBER" xiao-boot
+          extra=""; [ "$GITHUB_REF_NAME" = "main" ] || extra="--prerelease"
+          gh release create "build-$OPENSKI_BUILD_NUMBER" out/app.apk out/xiao-boot.bin out/manifest.json \
+            --target "$GITHUB_SHA" --title "Build $OPENSKI_BUILD_NUMBER: $build" --notes "Branch $GITHUB_REF_NAME" $extra
+
+      - name: Remove keys
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firmware.pem" ~/.android/debug.keystore

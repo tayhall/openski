@@ -10,7 +10,8 @@ android {
         applicationId = "com.openski.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        // The release workflow passes its run number. A PC build is 1, so installing one over a release needs `adb install -r -d`.
+        versionCode = System.getenv("OPENSKI_VERSION_CODE")?.toInt() ?: 1
         versionName = "0.1.0"
         testInstrumentationRunner = "com.openski.android.StorageInstrumentation"
     }
