@@ -5,6 +5,7 @@
 #include "BluetoothService.h"
 #include "ImuService.h"
 #include "MagService.h"
+#include "ModeService.h"
 #include "MotionService.h"
 #include "OtaService.h"
 #include "RecorderService.h"
@@ -46,6 +47,7 @@ void loop() {
   openski::ota::tick();
   openski::telemetry::tick();
   openski::bluetooth::tick();
+  openski::mode::tick();
   openski::diagnostics::tick();
   openski::battery::tick();
   openski::sleep::tick();  // blocks while asleep

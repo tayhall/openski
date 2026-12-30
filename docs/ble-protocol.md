@@ -136,7 +136,7 @@ Sent only by builds with a LIS3MDL magnetometer (the left boot, `OPENSKI_MAG_LIS
 
 ### Modes and motion commands
 
-The boot has two runtime modes. **Diagnostics** is the default after every boot: Wi-Fi, the HTTP API, OTA and the 50 Hz live stream are on. **Production** turns Wi-Fi and the live stream off to save battery; half-turn events and the state frame still flow, and flash recording is unaffected. Mode is never stored: a power cycle returns to diagnostics.
+The boot has two runtime modes. **Diagnostics** is the default after every boot: Wi-Fi, the HTTP API, OTA and the 50 Hz live stream are on. **Production** turns Wi-Fi and the live stream off to save battery; half-turn events and the state frame still flow, and flash recording is unaffected. Mode is never stored: a power cycle returns to diagnostics, and so does 5 minutes in production with no phone connected and no recording.
 
 Three commands are written to the recorder control characteristic. They work even when flash storage is unavailable, and the 16-byte response carries the usual flags plus bit 6 (set = production mode).
 
