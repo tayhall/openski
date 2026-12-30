@@ -37,6 +37,9 @@ class ImuMonitor {
   bool checkStall(uint32_t nowMs, uint32_t stallMs);
 
   bool setSleepMode(bool on) { return stats_.ready && sensor_ != nullptr && sensor_->setSleepMode(on); }
+  bool setInterruptTest(bool on, bool useInt2) {
+    return stats_.ready && sensor_ != nullptr && sensor_->setInterruptTest(on, useInt2);
+  }
   bool powerDown() { return stats_.ready && sensor_ != nullptr && sensor_->powerDown(); }
   bool armWakeOnMotion(float thresholdMps2, bool useInt2) {
     return stats_.ready && sensor_ != nullptr && sensor_->armWakeOnMotion(thresholdMps2, useInt2);

@@ -114,6 +114,10 @@ bool Lsm6dsoxSensor::clearWakeEvent() {
   return initialized_ && bus_.readRegisters(kRegWakeUpSrc, &source, 1);  // reading WAKE_UP_SRC releases the latch
 }
 
+bool Lsm6dsoxSensor::setInterruptTest(bool on, bool useInt2) {
+  return initialized_ && bus_.writeRegister(useInt2 ? kRegInt2Ctrl : kRegInt1Ctrl, on ? 0x01 : 0x00);  // DRDY_XL
+}
+
 ReadResult Lsm6dsoxSensor::read(Sample& out) {
   if (!initialized_) return ReadResult::kError;
   if (sleepMode_) {  // accelerometer only: gyro and temperature are off or unread and report zero

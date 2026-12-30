@@ -72,5 +72,6 @@ bool setSleepMode(bool on) { return imuMonitor.setSleepMode(on); }
 bool powerDown() { return imuMonitor.powerDown(); }
 bool armWakeOnMotion(float thresholdMps2, bool useInt2) { return imuMonitor.armWakeOnMotion(thresholdMps2, useInt2); }
 bool clearWakeEvent() { return imuMonitor.clearWakeEvent(); }
+bool setInterruptTest(bool on, bool useInt2) { return imuMonitor.setInterruptTest(on, useInt2); }
 void pollQuiet() { imuMonitor.poll(); }
 }  // namespace openski::imu

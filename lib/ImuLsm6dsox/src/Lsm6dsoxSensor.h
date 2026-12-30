@@ -22,12 +22,15 @@ class Lsm6dsoxSensor final : public ImuSensor {
   bool powerDown() override;
   bool armWakeOnMotion(float thresholdMps2, bool useInt2) override;
   bool clearWakeEvent() override;
+  bool setInterruptTest(bool on, bool useInt2) override;
 
   // Wake-up threshold register value (1 to 63) for a threshold in m/s^2. In wake mode the range is +-2 g and
   // WAKE_THS_W selects full scale / 256, so one step is 7.8125 mg; the result rounds up and is never zero.
   static uint8_t wakeThresholdSteps(float thresholdMps2);
 
   // Register map (ST lsm6dsox_reg.h).
+  static constexpr uint8_t kRegInt1Ctrl = 0x0D;
+  static constexpr uint8_t kRegInt2Ctrl = 0x0E;
   static constexpr uint8_t kRegWhoAmI = 0x0F;
   static constexpr uint8_t kRegCtrl1Xl = 0x10;
   static constexpr uint8_t kRegCtrl2G = 0x11;

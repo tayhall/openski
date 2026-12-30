@@ -342,6 +342,19 @@ void test_clear_wake_event_reads_the_source_register() {
   TEST_ASSERT_FALSE(s.clearWakeEvent());
 }
 
+void test_interrupt_test_drives_int2() {
+  FakeBus bus;
+  Lsm6dsoxSensor s(bus, fakeNowUs, noDelay);
+  TEST_ASSERT_FALSE(s.setInterruptTest(true, true));  // not started
+  TEST_ASSERT_TRUE(s.begin());
+  TEST_ASSERT_TRUE(s.setInterruptTest(true, true));
+  TEST_ASSERT_EQUAL_INT(0x01, bus.lastWriteTo(0x0E));  // INT2_CTRL: accelerometer data ready
+  TEST_ASSERT_TRUE(s.setInterruptTest(false, true));
+  TEST_ASSERT_EQUAL_INT(0x00, bus.lastWriteTo(0x0E));
+  TEST_ASSERT_TRUE(s.setInterruptTest(true, false));
+  TEST_ASSERT_EQUAL_INT(0x01, bus.lastWriteTo(0x0D));  // INT1_CTRL
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_wake_threshold_steps_round_up_and_clamp);
@@ -364,5 +377,6 @@ int main(int, char**) {
   RUN_TEST(test_read_error_leaves_output_unchanged);
   RUN_TEST(test_sleep_mode_is_accelerometer_only_and_low_power);
   RUN_TEST(test_begin_leaves_sleep_mode);
+  RUN_TEST(test_interrupt_test_drives_int2);
   return UNITY_END();
 }

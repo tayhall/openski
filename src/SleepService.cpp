@@ -63,11 +63,28 @@ RTC_NOINIT_ATTR uint32_t motionMagic;
 
 LastWake last;
 
+// The pin number only if the wire is really there. One firmware runs on units with and without it, and a unit
+// without it must not deep sleep: nothing would wake it when picked up. The IMU drives the pin and it is read
+// back; a missing wire leaves it at the pull-down level. Unknown (IMU not ready yet) counts as not wired.
+int interruptPin() {
+  static int result = -2;  // -2: not determined yet
+  if (result != -2) return result;
+  if (config::kImuInterruptPin < 0) return result = -1;
+  if (!imu::setInterruptTest(true, config::kImuInterruptUsesInt2)) return -1;  // try again later
+  pinMode(config::kImuInterruptPin, INPUT_PULLDOWN);
+  delay(30);  // a few samples at 104 Hz
+  const bool wired = digitalRead(config::kImuInterruptPin) == HIGH;
+  imu::setInterruptTest(false, config::kImuInterruptUsesInt2);
+  Serial.println(wired ? "IMU interrupt wired: movement sleep is a deep sleep"
+                       : "IMU interrupt not wired: no deep sleep on this unit");
+  return result = wired ? config::kImuInterruptPin : -1;
+}
+
 // Arms the IMU and deep-sleeps. Never returns on success (the IMU wakes the board with a restart). Returning
 // at all means it could not be done: the reason is in last.armFailure and the IMU is left in an undefined
 // state, so the caller must restore it with imu::begin().
 void deepSleepOnMotion() {
-  if (config::kImuInterruptPin < 0) {
+  if (interruptPin() < 0) {
     last.armFailure = ArmFailure::kNoInterruptPin;
     return;
   }
@@ -151,10 +168,10 @@ void autoSleepTick() {
 }  // namespace
 
 float wakeThresholdMps2() {
-  return config::kImuInterruptPin >= 0 ? kDeepSleepWakeThresholdMps2 : motion::WakeDetector::kAccelThresholdMps2;
+  return interruptPin() >= 0 ? kDeepSleepWakeThresholdMps2 : motion::WakeDetector::kAccelThresholdMps2;
 }
 uint32_t stillForMs() { return stillness.stillMs(millis()); }
-uint32_t autoSleepMs() { return config::kImuInterruptPin >= 0 ? kIdleSleepMs : 0; }
+uint32_t autoSleepMs() { return interruptPin() >= 0 ? kIdleSleepMs : 0; }
 
 Result request() {
   if (requested) return Result::kAlready;
@@ -196,11 +213,14 @@ void begin() {
 }
 
 void motionWakeCheck() {
+  // Read the pin before the wiring check below drives it.
+  const bool pinWasHigh = config::kImuInterruptPin >= 0 && digitalRead(config::kImuInterruptPin) == HIGH;
+  interruptPin();
   if (esp_reset_reason() != ESP_RST_DEEPSLEEP || motionMagic != kMotionMagic) return;
   const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
   const bool deadManCheck = cause == ESP_SLEEP_WAKEUP_TIMER;
   last.wakeCause = static_cast<int>(cause);
-  last.imuPinHigh = digitalRead(config::kImuInterruptPin) == HIGH;
+  last.imuPinHigh = pinWasHigh;
   motionMagic = 0;
   if (deadManCheck) {
     const battery::Reading cell = battery::reading();
@@ -248,7 +268,7 @@ void tick() {
     wifi::setEnabled(false);
     lowBatteryShutdown(volts);  // nothing can wake the board but the timer, so the IMU is powered down
   }
-  if (config::kImuInterruptPin >= 0) autoSleepTick();
+  if (interruptPin() >= 0) autoSleepTick();
   if (!requested || millis() - requestedAtMs < kSettleBeforeSleepMs) return;
   if (recorder::status().recording || bluetooth::downloading() || !imu::monitor().stats().ready) {  // changed in the settling second
     requested = false;
@@ -261,7 +281,7 @@ void tick() {
   wifi::setEnabled(false);
 
   deepSleepOnMotion();  // never returns on success: the IMU wakes the board with a restart
-  if (config::kImuInterruptPin >= 0) {
+  if (interruptPin() >= 0) {
     Serial.println("Wake-on-motion could not be armed: light sleep instead");
     imu::begin();  // restores normal acquisition after the failed arm
     if (!imu::monitor().stats().ready) {

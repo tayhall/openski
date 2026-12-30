@@ -51,5 +51,8 @@ class ImuSensor {
   virtual bool armWakeOnMotion(float /*thresholdMps2*/, bool /*useInt2*/) { return false; }
   // Clears a latched wake event so the interrupt pin returns low. False if the chip cannot or the read failed.
   virtual bool clearWakeEvent() { return false; }
+  // Raises (on) or releases the interrupt pin from the accelerometer's data-ready signal, so the host can tell
+  // whether the pin is wired at all. The level holds while samples are not read.
+  virtual bool setInterruptTest(bool /*on*/, bool /*useInt2*/) { return false; }
 };
 }  // namespace openski::imu
