@@ -178,6 +178,17 @@ void a_silent_transfer_expires() {
   TEST_ASSERT_TRUE(s.expired(61000, 60000));
 }
 
+void a_repeated_end_after_success_stays_ok() {
+  FakeSink sink;
+  UpdateSession s(sink);
+  start(s);
+  const uint8_t bytes[8]{};
+  s.data(0, bytes, sizeof(bytes));
+  EXPECT_RESULT(kOk, s.end());
+  EXPECT_RESULT(kOk, s.end());  // not a failure: the caller would undo the trial mark
+  EXPECT_RESULT(kOnTrial, s.begin(8, kSig, 70, false, false, 4.0f, true));  // the committed slot is left alone
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(absent_phone_reverts_after_limit);
@@ -193,5 +204,6 @@ int main(int, char**) {
   RUN_TEST(trial_only_for_a_bluetooth_install);
   RUN_TEST(no_new_transfer_while_on_trial);
   RUN_TEST(a_silent_transfer_expires);
+  RUN_TEST(a_repeated_end_after_success_stays_ok);
   return UNITY_END();
 }

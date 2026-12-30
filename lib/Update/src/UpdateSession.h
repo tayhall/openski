@@ -44,7 +44,8 @@ class UpdateSession {
   Result begin(uint32_t size, const uint8_t* signature, size_t signatureLength, bool recording, bool dataHeld,
                float cellVolts, bool cellValid, uint32_t version = 0, uint32_t minVersion = 0, bool onTrial = false) {
     // The spare slot holds the version to roll back to until this one is confirmed.
-    if (onTrial) return Result::kOnTrial;
+    // Likewise once an image is committed and the restart is pending.
+    if (onTrial || committed_) return Result::kOnTrial;
     if (recording) return Result::kRecording;
     if (dataHeld) return Result::kDataHeld;
     if (cellValid && cellVolts < kMinUpdateVolts) return Result::kLowBattery;
@@ -76,6 +77,7 @@ class UpdateSession {
   }
 
   Result end() {
+    if (committed_) return Result::kOk;  // the sender repeating itself must not look like a failure
     if (!active_) return Result::kInvalid;
     if (received_ != size_) return Result::kBadSize;
     if (!sink_.verify(signature_, signatureLength_)) {
@@ -83,7 +85,8 @@ class UpdateSession {
       return Result::kBadSignature;
     }
     active_ = false;
-    return sink_.commit() ? Result::kOk : Result::kFlashError;
+    committed_ = sink_.commit();
+    return committed_ ? Result::kOk : Result::kFlashError;
   }
 
   void abort() {
@@ -108,6 +111,7 @@ class UpdateSession {
   uint32_t received_ = 0;
   uint32_t lastMs_ = 0;
   bool active_ = false;
+  bool committed_ = false;
 };
 
 }  // namespace openski::update

@@ -116,11 +116,13 @@ void handleControl(const Write& write) {
     }
     case update::kEnd: {
       // Marked before the slot switches: losing power in between must still leave the new image on trial.
-      trial::markInstalledByBle();
+      // Only an end that acts on a transfer touches the mark, so a stray or repeated one cannot clear it.
+      const bool acting = session.active();
+      if (acting) trial::markInstalledByBle();
       const update::Result result = session.end();
       ack(reply, result);
       if (result == update::Result::kOk) restartAtMs = millis() + kRestartDelayMs;
-      else trial::clearBleFlag();
+      else if (acting) trial::clearBleFlag();
       break;
     }
     case update::kAbort:
