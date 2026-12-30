@@ -267,3 +267,15 @@ Not yet run on hardware.
 8. Start a run with only one boot powered: it starts, with a note that the other is not connected.
 9. Switch one boot off mid-run: the upload waits about a minute, then recording restarts with the other. Switch it on again: its old piece uploads and it rejoins.
 10. Press Stop with a boot off: the finish screen says its data was not collected.
+
+## Phone update checks
+
+Needs a published release and a boot flashed once from the PC. Nothing here has run on hardware.
+
+- [ ] Updates screen downloads a release; with mobile data off it still offers the stored one.
+- [ ] A boot updates, restarts, and shows the new build; note the transfer time.
+- [ ] Bluetooth off half way: the boot keeps its old version and a second attempt works.
+- [ ] A recording, a run or unrecovered data blocks the update with a plain reason.
+- [ ] A build that crashes at start rolls back and the screen says so.
+- [ ] App closed during the restart: reopening it within 5 minutes confirms the new build.
+- [ ] "Get app update" installs over the current app and keeps saved sessions.

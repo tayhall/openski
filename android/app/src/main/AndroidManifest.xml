@@ -41,6 +41,7 @@
         <activity android:name=".CoachingActivity" android:exported="false" android:theme="@style/Theme.OpenSki.Snow" />
         <activity android:name=".SkiDayActivity" android:exported="false" android:theme="@style/Theme.OpenSki.Snow" />
         <activity android:name=".ResortPickerActivity" android:exported="false" android:theme="@style/Theme.OpenSki.Snow" />
+        <activity android:name=".UpdatesActivity" android:exported="false" android:theme="@style/Theme.OpenSki.Snow" />
         <activity android:name=".MainActivity" android:exported="false" />
         <activity android:name=".BenchActivity" android:exported="false" />
         <activity android:name=".TrialChecklistActivity" android:exported="false" />

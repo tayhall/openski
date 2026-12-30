@@ -523,6 +523,9 @@ class HomeActivity : Activity() {
         add(status, bottom = 12)
         add(Snow.button(this@HomeActivity, if (paired.isEmpty()) "Set up boots" else "Prepare boots and recover recordings", if (paired.isEmpty()) Snow.ButtonKind.PRIMARY else Snow.ButtonKind.SECONDARY) {
             startActivity(Intent(this@HomeActivity, BootSetupActivity::class.java).reuseIfOpen())
+        }, bottom = 10)
+        add(Snow.button(this@HomeActivity, "App and boot updates", Snow.ButtonKind.SECONDARY) {
+            startActivity(Intent(this@HomeActivity, UpdatesActivity::class.java).reuseIfOpen())
         }, bottom = 28)
 
         add(t("Coaching", Snow.Type.DISPLAY), bottom = 6)
