@@ -26,6 +26,8 @@ class BleSensorClient(
     private val onMagnetometer: (MagnetometerFrame) -> Unit = {},
     /** A time-sync reply with the phone's elapsedRealtimeNanos taken in the GATT callback, before any handler hop. */
     private val onPong: (ClockPong, Long) -> Unit = { _, _ -> },
+    /** Notifications and reads of the firmware update control characteristic. */
+    private val onUpdate: (ByteArray) -> Unit = {},
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private var gatt: BluetoothGatt? = null
@@ -37,6 +39,12 @@ class BleSensorClient(
     private var ready = false
     val isReady get() = ready
     private var control: BluetoothGattCharacteristic? = null
+    private var updateControl: BluetoothGattCharacteristic? = null
+    private var updateData: BluetoothGattCharacteristic? = null
+    private var mtu = 23
+    val supportsUpdate get() = updateControl != null && updateData != null
+    /** Image bytes per data write: the ATT payload less the 4-byte offset, within the boot's 248-byte limit. */
+    val updateBlockSize get() = minOf(mtu - 3, 248) - 4
     private val timeout = Runnable {
         if (current?.optional == true) finish(false)
         else fail("${current?.description ?: "Bluetooth connection"} timed out")
@@ -57,6 +65,9 @@ class BleSensorClient(
         current = null
         ready = false
         control = null
+        updateControl = null
+        updateData = null
+        mtu = 23
         val old = gatt
         gatt = null
         try { old?.close() } catch (_: SecurityException) { /* Permission can be revoked during a connection. */ }
@@ -89,6 +100,31 @@ class BleSensorClient(
     }
     private fun dispatch(connection: BluetoothGatt, action: () -> Unit) {
         handler.post { if (gatt === connection) action() }
+    }
+
+    fun writeUpdateControl(bytes: ByteArray) = writeUpdate(updateControl, bytes, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT, "Update control")
+    fun writeUpdateData(bytes: ByteArray) = writeUpdate(updateData, bytes, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE, UPDATE_DATA_OPERATION)
+    /** Blocks queued before a rewind would only be refused by the boot. */
+    fun dropQueuedUpdateData() { queue.removeAll { it.description == UPDATE_DATA_OPERATION } }
+
+    private fun writeUpdate(characteristic: BluetoothGattCharacteristic?, bytes: ByteArray, type: Int, name: String): Boolean {
+        if (characteristic == null || !ready) return false
+        enqueue(Operation({ connection ->
+            try {
+                @Suppress("DEPRECATION")
+                characteristic.value = bytes
+                characteristic.writeType = type
+                @Suppress("DEPRECATION")
+                connection.writeCharacteristic(characteristic)
+            } catch (_: SecurityException) { false }
+        }, description = name))
+        return true
+    }
+
+    fun readUpdateInfo() {
+        val characteristic = updateControl ?: return
+        enqueue(Operation({ try { it.readCharacteristic(characteristic) } catch (_: SecurityException) { false } },
+            optional = true, description = "Update info"))
     }
 
     fun command(opcode: Int, offset: Int = 0): Boolean {
@@ -187,6 +223,7 @@ class BleSensorClient(
                 is MagnetometerFrame -> onMagnetometer(frame)
                 null -> Unit
             }
+            UPDATE_CONTROL_UUID -> onUpdate(bytes)
             BATTERY_UUID -> onBattery(bytes.firstOrNull()?.toInt()?.and(255)?.takeIf { it <= 100 })
         }
     }
@@ -226,6 +263,10 @@ class BleSensorClient(
             // Older firmware has no movement characteristic, and a failed subscription must not drop the link.
             service.getCharacteristic(MOVEMENT_UUID)?.let { subscribe(g, it, optional = true) }
             if (gatt !== g) return@dispatch
+            updateControl = service.getCharacteristic(UPDATE_CONTROL_UUID)
+            updateData = service.getCharacteristic(UPDATE_DATA_UUID)
+            updateControl?.let { subscribe(g, it, optional = true) }
+            if (gatt !== g) return@dispatch
             val battery = g.getService(BATTERY_SERVICE_UUID)?.getCharacteristic(BATTERY_UUID)
             if (battery != null) enqueue(Operation({ try { it.readCharacteristic(battery) } catch (_: SecurityException) { false } }, optional = true))
             // Negotiate before readiness so recorder commands cannot overtake MTU negotiation.
@@ -246,6 +287,7 @@ class BleSensorClient(
             Log.i("OpenSkiBLE","${g.device.address}: MTU=$mtu status=$status")
             // Android can report an MTU change independently of our queued request.
             // It must not complete service discovery or a descriptor/characteristic write.
+            if (status == BluetoothGatt.GATT_SUCCESS) this@BleSensorClient.mtu = mtu
             if(current?.mtu==true) finish(status==BluetoothGatt.GATT_SUCCESS)
         }
         @Deprecated("Required below API 33")
@@ -277,6 +319,9 @@ class BleSensorClient(
         private val CONTROL_UUID = UUID.fromString("b1e7a100-3c31-4d59-a2c8-1e9f2f810004")
         private val DATA_UUID = UUID.fromString("b1e7a100-3c31-4d59-a2c8-1e9f2f810005")
         private val MOVEMENT_UUID = UUID.fromString("b1e7a100-3c31-4d59-a2c8-1e9f2f810006")
+        private const val UPDATE_DATA_OPERATION = "Update data"
+        private val UPDATE_CONTROL_UUID = UUID.fromString("b1e7a100-3c31-4d59-a2c8-1e9f2f810007")
+        private val UPDATE_DATA_UUID = UUID.fromString("b1e7a100-3c31-4d59-a2c8-1e9f2f810008")
         private val CCCD_UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         private val BATTERY_SERVICE_UUID = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
         private val BATTERY_UUID = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")

@@ -77,5 +77,25 @@ class FirmwareSenderTest {
         assertTrue(sender.error!!.contains("went back to the previous version"))
     }
 
+    @Test fun aDroppedLinkFailsASendButNotARestart() {
+        begun(); sender.onDisconnected()
+        assertEquals(SendState.FAILED, sender.state)
+        assertTrue(sender.error!!.contains("keeps its old version"))
+    }
+
+    @Test fun aDropWhileConfirmingConfirmsAgainAfterReconnect() {
+        rebooting(); sender.onBootInfo(info(42, true))
+        sender.onDisconnected()
+        assertEquals(SendState.REBOOTING, sender.state)
+    }
+
+    @Test fun aConfirmationRefusedTooSoonIsAskedAgain() {
+        rebooting(); sender.onBootInfo(info(42, true))
+        sender.onAck(UpdateAck(0x84, 8, 0))
+        assertEquals(SendState.CONFIRMING, sender.state)
+        control.clear(); sender.onIdle()
+        assertArrayEquals(UpdateProtocol.confirm(), control.single())
+    }
+
     private fun rebooting() { begun(); sender.onAck(UpdateAck(0x90, 0, 1000)); sender.onAck(UpdateAck(0x82, 0, 1000)) }
 }

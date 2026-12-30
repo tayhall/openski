@@ -74,6 +74,14 @@ uint32_t blocksSinceAck = 0;
 uint32_t lastGapNoticeMs = 0;
 uint32_t restartAtMs = 0;
 
+// Firmware is only accepted once it has run a while and is really delivering samples, not just initialised.
+bool sensorProven() {
+  constexpr uint32_t kMinUptimeMs = 10000;
+  constexpr uint32_t kMinSamples = 500;  // about 5 s at 104 Hz
+  return millis() >= kMinUptimeMs && imu::monitor().stats().ready && imu::monitor().hasSample() &&
+         imu::monitor().stats().samples >= kMinSamples;
+}
+
 void ack(uint8_t opcode, update::Result result) {
   uint8_t frame[update::kAckSize];
   update::encodeAck(opcode, result, session.received(), frame);
@@ -120,7 +128,7 @@ void handleControl(const Write& write) {
       break;
     case update::kConfirm:
       // Not on the sender's word alone: firmware that cannot read its sensor is never accepted.
-      ack(reply, imu::monitor().stats().ready && trial::confirm() ? update::Result::kOk : update::Result::kInvalid);
+      ack(reply, sensorProven() && trial::confirm() ? update::Result::kOk : update::Result::kInvalid);
       break;
   }
 }

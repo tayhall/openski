@@ -66,6 +66,10 @@ class SensorSessionService : Service() {
         var lastRewindMs = 0L
     }
     private val modeRequests = ModeRequestTracker()
+    private val bootUpdater by lazy { BootUpdater(mainHandler, { clients[it] }) { busy ->
+        if (busy) { ensureForeground(); acquireWakeLock() }
+        else { listOf("L", "R").forEach { clients[it]?.holdHighPriority(transfers.containsKey(it)) }; settleForeground() }
+    } }
     private var pendingRecoverySides = emptySet<String>() // Refreshed on the I/O executor for passive readiness updates.
     private val transfers = mutableMapOf<String, Transfer>()
     private val transferTimeouts = mutableMapOf<String, Runnable>()
@@ -674,6 +678,7 @@ class SensorSessionService : Service() {
         val client = BleSensorClient(this,
             onStatus = { message -> reportStatus(side, message) },
             onSample = { sample ->
+                bootUpdater.onLiveSample(side)
                 val wasStale = (lastSampleTime[side]?.let { SystemClock.elapsedRealtime() - it > 3_000 } ?: false)
                 lastSampleTime[side] = SystemClock.elapsedRealtime()
                 if (wasStale) reportStatus(side, "Live stream ready")
@@ -691,6 +696,7 @@ class SensorSessionService : Service() {
                 updateInfo(side)
                 if (supported && !recoveryPaused) requestInfo(side)
                 clockSync.becameReady(side, supported)
+                bootUpdater.onReady(side)
             },
             onRecorder = { status -> handleRecorder(side, status) },
             onChunk = { chunk -> handleChunk(side, chunk) },
@@ -719,8 +725,10 @@ class SensorSessionService : Service() {
                     pendingMag.add(PendingMag(id, StoredMag(side, frame.timeMs, System.currentTimeMillis(), frame.x, frame.y, frame.z, frame.flags))) }
                 listener?.onMagnetometer(side, frame) },
             onPong = { pong, recvNs -> clockSync.onPong(side, pong, recvNs) },
+            onUpdate = { bytes -> bootUpdater.onBytes(side, bytes) },
             onDisconnected = {
                 clockSync.disconnected(side)
+                bootUpdater.onDisconnected(side)
                 transfers[side]?.let { logEvent(it.capture.sessionId, "$side link lost during upload at record ${it.validator.next} of ${it.validator.expected}") }
                 latestOrientation.remove(side)
                 listener?.onBootOrientation(side,null)
@@ -1237,6 +1245,19 @@ class SensorSessionService : Service() {
     }
 
     /** Boots with a live, ready link; only these can take a command. */
+    fun bootInfo(side: String): BootInfo? = bootUpdater.info(side)
+    fun updateStatus(side: String): FirmwareSender? = bootUpdater.sender(side)
+    /** Why this boot cannot be updated now, or null. */
+    fun updateBlocker(side: String): String? = when {
+        clients[side]?.isReady != true -> "Connect this boot first."
+        clients[side]?.supportsUpdate != true -> "This boot needs one update from the PC first."
+        recordingActive() -> "Finish the run, drill or recording first."
+        transfers.isNotEmpty() || recoveryPaused || (store.hasPendingRecovery() && captures[side] != null) -> "Recover the sensor recording first."
+        bootUpdater.busy -> "An update is already running."
+        else -> null
+    }
+    fun startUpdate(side: String, image: ByteArray, signature: ByteArray, buildNumber: Long): String? =
+        updateBlocker(side) ?: run { bootUpdater.start(side, image, signature, buildNumber); null }
     fun connectedSides(): List<String> = clients.filterValues { it.isReady }.keys.sorted()
     fun canConfigureMounting(): Boolean = !recordingActive() && !coachState.running
 
@@ -1668,8 +1689,8 @@ class SensorSessionService : Service() {
     private fun settleForeground() {
         if (drillController.active && drillController.demo && !monitoring && !coachState.running &&
             activeSessionId == null && transfers.isEmpty()) return
-        if (activeSessionId == null && transfers.isEmpty() && !coachState.running && !drillController.active) releaseWakeLock()
-        if (!monitoring && !coachState.running && !runActive() && !drillController.active && activeSessionId == null && !store.hasPendingRecovery() && transfers.isEmpty() && !storageFailed) {
+        if (activeSessionId == null && transfers.isEmpty() && !coachState.running && !drillController.active && !bootUpdater.busy) releaseWakeLock()
+        if (!monitoring && !coachState.running && !runActive() && !drillController.active && activeSessionId == null && !store.hasPendingRecovery() && transfers.isEmpty() && !storageFailed && !bootUpdater.busy) {
             if (foreground) stopForeground(STOP_FOREGROUND_REMOVE)
             foreground = false
             stopSelf()

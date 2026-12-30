@@ -40,7 +40,7 @@ class FirmwareSender(
             state == SendState.SENDING && ack.opcode == UpdateProtocol.ACK_END ->
                 if (ack.result == 0) state = SendState.REBOOTING else fail(reason(ack.result))
             state == SendState.CONFIRMING && ack.opcode == UpdateProtocol.ACK_CONFIRM ->
-                if (ack.result == 0) state = SendState.DONE else fail("The boot did not accept the confirmation.")
+                if (ack.result == 0) state = SendState.DONE   // else it has not run long enough yet: asked again when idle
         }
     }
 
@@ -55,6 +55,7 @@ class FirmwareSender(
 
     /** Called every few seconds with nothing heard: resend, and give up after six silences in a row. */
     fun onIdle() {
+        if (state == SendState.CONFIRMING) return transport.control(UpdateProtocol.confirm())
         if (state != SendState.SENDING) return
         if (++idles >= 6) return fail("The boot stopped answering. It keeps its old version.")
         if (acked >= image.size) transport.control(UpdateProtocol.end()) else window()
@@ -68,6 +69,12 @@ class FirmwareSender(
             info.onTrial -> { state = SendState.CONFIRMING; transport.control(UpdateProtocol.confirm()) }
             else -> state = SendState.DONE
         }
+    }
+
+    /** A drop ends a transfer (the boot abandons it too); while restarting it is expected. */
+    fun onDisconnected() {
+        if (state == SendState.SENDING) fail("Bluetooth dropped. The boot keeps its old version. Try again.")
+        else if (state == SendState.CONFIRMING) state = SendState.REBOOTING   // confirm again after reconnecting
     }
 
     fun fail(message: String) {
