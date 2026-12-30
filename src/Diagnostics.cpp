@@ -4,6 +4,7 @@
 #include <esp_system.h>
 
 #include "AppConfig.h"
+#include "SecretStore.h"
 #include "ImuService.h"
 #include "WifiService.h"
 
@@ -24,10 +25,10 @@ void begin() {
   const esp_reset_reason_t reason = esp_reset_reason();
   Serial.printf("Reset reason: %d%s\n", static_cast<int>(reason),
                 reason == ESP_RST_BROWNOUT ? " (brownout: supply dipped)" : "");
-  if (config::kWifiSsid[0] == '\0') {
+  if (secrets::wifiSsid()[0] == '\0') {
     Serial.println("Wi-Fi unconfigured: copy include/wifi_config.example.h to include/wifi_config.h");
   }
-  if (config::kOtaPassword[0] == '\0') {
+  if (secrets::otaPassword()[0] == '\0') {
     Serial.println("OTA unconfigured: set OPENSKI_OTA_PASSWORD in include/wifi_config.h");
   }
 }

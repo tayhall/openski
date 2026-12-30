@@ -4,6 +4,7 @@
 #include <ArduinoOTA.h>
 
 #include "AppConfig.h"
+#include "SecretStore.h"
 #include "UnitIdentity.h"
 #include "WifiService.h"
 
@@ -13,7 +14,7 @@ bool started = false;
 }  // namespace
 
 void tick() {
-  if (config::kOtaPassword[0] == '\0') return;
+  if (secrets::otaPassword()[0] == '\0') return;
   if (!wifi::connected()) {
     // Wi-Fi went away (production mode or a drop); restart OTA cleanly when it returns.
     if (started) {
@@ -25,7 +26,7 @@ void tick() {
 
   if (!started) {
     ArduinoOTA.setHostname(identity::hostname());
-    ArduinoOTA.setPassword(config::kOtaPassword);
+    ArduinoOTA.setPassword(secrets::otaPassword());
     ArduinoOTA.onStart([]() { Serial.println("OTA update started"); });
     ArduinoOTA.onEnd([]() { Serial.println("OTA update finished"); });
     ArduinoOTA.onError([](ota_error_t error) {

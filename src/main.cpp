@@ -9,6 +9,7 @@
 #include "MotionService.h"
 #include "OtaService.h"
 #include "RecorderService.h"
+#include "SecretStore.h"
 #include "SleepService.h"
 #include "TelemetryService.h"
 #include "WifiService.h"
@@ -17,6 +18,7 @@ void setup() {
 #ifdef OPENSKI_LOW_POWER_RADIO
   setCpuFrequencyMhz(80);  // Lower supply current for small cells; still ample for the 100 Hz loop.
 #endif
+  openski::secrets::begin();  // before anything that reads Wi-Fi or OTA settings
   openski::diagnostics::begin();
   openski::sleep::begin();
   openski::battery::begin();  // before the radio starts, so the first reading is not under Wi-Fi load

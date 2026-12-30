@@ -4,6 +4,7 @@
 #include <WiFi.h>
 
 #include "AppConfig.h"
+#include "SecretStore.h"
 #include "UnitIdentity.h"
 #include "BatteryMath.h"
 #include "BatteryService.h"
@@ -30,8 +31,8 @@ bool powerRaised = false;
 void startNow() {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(identity::hostname());
-  Serial.printf("Connecting to Wi-Fi SSID: %s\n", config::kWifiSsid);
-  WiFi.begin(config::kWifiSsid, config::kWifiPassword);
+  Serial.printf("Connecting to Wi-Fi SSID: %s\n", secrets::wifiSsid());
+  WiFi.begin(secrets::wifiSsid(), secrets::wifiPassword());
 #ifdef OPENSKI_LOW_POWER_RADIO
   WiFi.setSleep(true);
   WiFi.setTxPower(battery::brownoutBoot() ? WIFI_POWER_5dBm : WIFI_POWER_8_5dBm);
@@ -60,7 +61,7 @@ void maybeStart() {
 }  // namespace
 
 void begin() {
-  if (config::kWifiSsid[0] == '\0') return;
+  if (secrets::wifiSsid()[0] == '\0') return;
   started = false;
 #ifdef OPENSKI_LOW_POWER_RADIO
   startNotBeforeMs = millis() + kStartDelayMs;
@@ -86,7 +87,7 @@ void setEnabled(bool enabled) {
 }
 
 void tick() {
-  if (!radioEnabled || config::kWifiSsid[0] == '\0') return;
+  if (!radioEnabled || secrets::wifiSsid()[0] == '\0') return;
 #ifdef OPENSKI_LOW_POWER_RADIO
   if (!started) {
     maybeStart();
