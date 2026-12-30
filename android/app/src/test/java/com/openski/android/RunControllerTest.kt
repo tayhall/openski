@@ -23,6 +23,8 @@ class RunControllerTest {
         val pendingModes = mutableSetOf<String>()
         var extraIssues = emptyList<ReadinessIssue>()
         override fun preparationIssues() = extraIssues
+        var altitude: Double? = null
+        override fun altitudeM() = altitude
         override fun connected(side: String) = side in connectedSides
         override fun productionMode(side: String) = modes[side]
         override fun modeChangePending(side: String) = side in pendingModes
@@ -41,8 +43,10 @@ class RunControllerTest {
         override fun beginSession(demo: Boolean): String? { if (beginReason == null) calls.add("begin demo=$demo"); return beginReason }
         override fun endSession() { calls.add("end") }
         override fun saveProgress(side: String) = progress[side]
-        override fun flashSaved() = saved
-        override fun flashSaveFailed() = failed
+        val unsaved = mutableSetOf<String>()
+        val failedSides = mutableSetOf<String>()
+        override fun flashSaved(without: Set<String>) = saved && (unsaved - without).isEmpty()
+        override fun flashSaveFailed(without: Set<String>) = failed || (failedSides - without).isNotEmpty()
         override fun earbudsReady() = earbuds
         override fun storageOk() = storage
     }
@@ -99,7 +103,7 @@ class RunControllerTest {
         val ready = run.readiness()
         assertFalse(ready.ok)
         assertEquals("Connect your left boot", ready.reason)
-        assertEquals(listOf(PreparationAction.CONNECT, PreparationAction.CONNECT, PreparationAction.RECOVER,
+        assertEquals(listOf(PreparationAction.CONNECT, PreparationAction.CONNECT,
             PreparationAction.AUDIO, PreparationAction.STORAGE), ready.issues.map { it.action })
         assertEquals(listOf("L", "R"), ready.issues.filter { it.kind == IssueKind.CONNECTION }.map { it.side })
     }
@@ -149,11 +153,9 @@ class RunControllerTest {
     }
 
     @Test fun eachMissingConditionGivesItsOwnReason() {
-        boots.connectedSides.remove("L")
+        boots.connectedSides.clear()
         assertEquals("Connect your left boot", run.readiness().reason)
-        boots.connectedSides.add("L"); boots.connectedSides.remove("R")
-        assertEquals("Connect your right boot", run.readiness().reason)
-        boots.connectedSides.add("R"); boots.retained.add("R")
+        boots.connectedSides.addAll(listOf("L", "R")); boots.retained.add("R")
         assertTrue(run.readiness().reason!!.contains("right boot still holds an unsaved recording"))
         boots.retained.clear(); boots.earbuds = false
         assertTrue(run.readiness().reason!!.contains("earbuds"))
@@ -176,7 +178,7 @@ class RunControllerTest {
     }
 
     @Test fun startRefusesWithTheReasonAndTouchesNothing() {
-        boots.connectedSides.remove("L")
+        boots.connectedSides.clear()
         assertEquals("Connect your left boot", run.start(0))
         assertTrue(boots.calls.isEmpty())
         assertEquals(RunPhase.READY, run.state(0).phase)
@@ -249,25 +251,184 @@ class RunControllerTest {
 
     // running and ending ------------------------------------------------------------------------------------
 
-    @Test fun turnsResetTheQuietTimerAndTwentySecondsOfQuietEndsTheRun() {
+    @Test fun aQuietSpellNoLongerEndsTheRun() {
         val t0 = startAndZero()
-        run.onHalfTurn("L", event(1), t0 + 10_000)
-        run.tick(t0 + 29_999)
-        assertEquals(RunPhase.RUNNING, run.state(t0 + 29_999).phase)
-        run.tick(t0 + 30_000)
-        assertEquals(RunPhase.SAVING, run.state(t0 + 30_000).phase)
-        assertEquals(RunEnd.QUIET, sink.ended.single().endedBy)
-        assertEquals(t0 + 10_000, sink.ended.single().lastTurnMs)
-        assertTrue(boots.calls.contains("end"))
+        run.tick(t0 + 10 * 60_000)
+        assertEquals(RunPhase.RUNNING, run.state(t0 + 10 * 60_000).phase)
     }
 
-    @Test fun beforeTheFirstTurnTheSkierGetsTwoMinutes() {
+    // one boot ----------------------------------------------------------------------------------------------
+
+    @Test fun oneConnectedBootIsEnoughAndTheMissingOneIsOnlyNoted() {
+        boots.connectedSides.remove("R"); boots.retained.add("R")
+        val ready = run.readiness()
+        assertTrue(ready.ok)
+        assertEquals(listOf(IssueSeverity.GUIDANCE), ready.issues.map { it.severity })
+        assertTrue(ready.issues.single().message.contains("left boot only"))
+    }
+
+    @Test fun aOneBootRunZeroesAndSwitchesOnlyThatBootAndShowsNoLostLink() {
+        boots.connectedSides.remove("R")
+        assertNull(run.start(0))
+        assertEquals(listOf("mode L true", "zero L"), boots.calls)
+        boots.zeroedSides.add("L")
+        run.tick(1000)
+        assertEquals(RunPhase.RUNNING, run.phase())
+        run.tick(2000)
+        assertNull(run.state(2000).banner)
+        run.stop(3000)
+        assertTrue(sink.ended.single().gaps.isEmpty())
+    }
+
+    @Test fun aBootThatDiesHoldsTheUploadForAMinuteThenTheOtherCarriesOn() {
         val t0 = startAndZero()
-        run.tick(t0 + 119_999)
-        assertEquals(RunPhase.RUNNING, run.state(t0 + 119_999).phase)
-        run.tick(t0 + 120_000)
-        assertEquals(RunPhase.SAVING, run.state(t0 + 120_000).phase)
-        assertNull(sink.ended.single().firstTurnMs)
+        at(1000.0, t0 + 1000); at(1020.0, t0 + 2000)
+        boots.saved = true; boots.unsaved.add("R"); boots.connectedSides.remove("R")
+        run.tick(t0 + 3000)
+        run.tick(t0 + 62_999)
+        assertEquals(RunPhase.SAVING, run.phase())
+        run.tick(t0 + 63_000)
+        assertEquals(RunPhase.RUNNING, run.phase())
+    }
+
+    @Test fun aFailureOnADisconnectedBootDoesNotEndTheRun() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(1020.0, t0 + 2000)
+        boots.connectedSides.remove("R"); boots.failedSides.add("R")
+        run.tick(t0 + 3000)
+        assertEquals(RunPhase.SAVING, run.phase())
+    }
+
+    @Test fun finishingWithoutADeadBootSaysItsDataWasNotCollected() {
+        val t0 = startAndZero()
+        boots.connectedSides.remove("R"); boots.unsaved.add("R"); boots.saved = true
+        run.stop(t0 + 1000)
+        run.tick(t0 + 2000)
+        run.tick(t0 + 62_000)
+        assertEquals(RunPhase.DONE, run.phase())
+        assertTrue(run.state(t0 + 62_000).message.contains("right boot"))
+    }
+
+    // pieces ------------------------------------------------------------------------------------------------
+
+    private fun at(altitude: Double, nowMs: Long) { boots.altitude = altitude; run.tick(nowMs) }
+
+    @Test fun aClimbOfTwentyMetresUploadsAndALittleLessDoesNot() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(1019.9, t0 + 2000)
+        assertEquals(RunPhase.RUNNING, run.phase())
+        at(1020.0, t0 + 3000)
+        assertEquals(RunPhase.SAVING, run.phase())
+        assertEquals(RunEnd.CLIMB, sink.ended.single().endedBy)
+        assertTrue(run.state(t0 + 3000).continuing)
+    }
+
+    @Test fun theClimbIsMeasuredFromTheLowestPointReached() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(900.0, t0 + 2000); at(919.0, t0 + 3000)
+        assertEquals(RunPhase.RUNNING, run.phase())
+        at(920.0, t0 + 4000)
+        assertEquals(RunPhase.SAVING, run.phase())
+    }
+
+    @Test fun twentyFiveMinutesUploadsWithNoClimbAtAll() {
+        val t0 = startAndZero()
+        run.tick(t0 + 25 * 60_000 - 1)
+        assertEquals(RunPhase.RUNNING, run.phase())
+        run.tick(t0 + 25 * 60_000)
+        assertEquals(RunPhase.SAVING, run.phase())
+        assertEquals(RunEnd.LIMIT, sink.ended.single().endedBy)
+    }
+
+    @Test fun recordingRestartsAsANewPieceWithoutTouchingTheModes() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(1020.0, t0 + 2000)
+        boots.calls.clear(); boots.saved = true
+        run.tick(t0 + 30_000)
+        assertEquals(RunPhase.RUNNING, run.phase())
+        assertEquals(listOf("begin demo=false"), boots.calls)
+        assertEquals(t0 + 30_000, sink.started.last().startedAtMs)
+        assertEquals(2, sink.started.size)
+    }
+
+    @Test fun stillRidingTheLiftDoesNotUploadAgainUntilTheSkierHasGoneDown() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(1020.0, t0 + 2000)
+        boots.saved = true
+        at(1060.0, t0 + 3000)                       // restarts, still climbing
+        boots.saved = false
+        at(1200.0, t0 + 4000)
+        assertEquals(RunPhase.RUNNING, run.phase())
+        at(1191.0, t0 + 5000); at(1215.0, t0 + 6000)    // 9 m down is not yet going down
+        assertEquals(RunPhase.RUNNING, run.phase())
+        at(1205.0, t0 + 7000); at(1224.0, t0 + 8000)
+        assertEquals(RunPhase.RUNNING, run.phase())
+        at(1225.0, t0 + 9000)
+        assertEquals(RunPhase.SAVING, run.phase())
+    }
+
+    @Test fun stopDuringAnAutomaticUploadFinishesWithoutRestarting() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(1020.0, t0 + 2000)
+        run.stop(t0 + 3000)
+        assertFalse(run.state(t0 + 3000).continuing)
+        boots.saved = true
+        run.tick(t0 + 4000)
+        assertEquals(RunPhase.DONE, run.phase())
+        assertEquals(1, sink.started.size)
+        assertEquals(RunEnd.MANUAL, run.state(t0 + 4000).summary!!.endedBy)
+        assertEquals(false, boots.modes["L"])
+    }
+
+    @Test fun aFailedUploadDoesNotRecordOverTheData() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(1020.0, t0 + 2000)
+        boots.failed = true
+        run.tick(t0 + 3000)
+        assertEquals(RunPhase.DONE, run.phase())
+        assertEquals(1, sink.started.size)
+    }
+
+    @Test fun withNoBootConnectedItWaitsBeforeRestarting() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(1020.0, t0 + 2000)
+        boots.saved = true; boots.connectedSides.clear()
+        run.tick(t0 + 3000)
+        assertEquals(RunPhase.SAVING, run.phase())
+        boots.connectedSides.add("L")
+        run.tick(t0 + 4000)
+        assertEquals(RunPhase.RUNNING, run.phase())
+    }
+
+    @Test fun aRestartThatIsRefusedEndsTheRunWithTheReason() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(1020.0, t0 + 2000)
+        boots.saved = true; boots.beginReason = "Connect earbuds"
+        run.tick(t0 + 3000)
+        assertEquals(RunPhase.DONE, run.phase())
+        assertTrue(run.state(t0 + 3000).message.contains("Connect earbuds"))
+        assertEquals(false, boots.modes["L"])
+    }
+
+    @Test fun theSummaryCoversEveryPieceAndGpsStaysOnBetweenThem() {
+        val location = FakeLocation()
+        val pieces = RunController(boots, sink, location) { CoachSettings() }
+        assertNull(pieces.start(0))
+        boots.zeroedSides.addAll(listOf("L", "R"))
+        pieces.tick(1000)
+        pieces.onHalfTurn("L", event(1), 2000)
+        boots.altitude = 1000.0; pieces.tick(3000)
+        boots.altitude = 1020.0; pieces.tick(4000)
+        assertEquals(0, location.stops)
+        boots.saved = true; pieces.tick(5000)
+        pieces.onHalfTurn("L", event(2), 6000)
+        pieces.stop(7000)
+        assertNull(sink.ended.last().gaps.firstOrNull())
+        pieces.tick(8000)
+        val summary = pieces.state(8000).summary!!
+        assertEquals(2, summary.turns["L"])
+        assertEquals(6000L, summary.durationMs)
+        assertEquals(1, location.stops)
     }
 
     @Test fun manualStopEndsWithManualAndStopWithNoRunDoesNothing() {
@@ -328,27 +489,11 @@ class RunControllerTest {
         assertEquals(RunGap("R", 1500, 4500), sink.ended.single().gaps.single())
     }
 
-    @Test fun bothBootsOutOfRangeDoNotEndTheRunAndTheQuietClockRestartsWhenOneReturns() {
+    @Test fun bothBootsOutOfRangeDoNotEndTheRun() {
         val t0 = startAndZero()
-        run.onHalfTurn("L", event(1), t0 + 1000)     // the skier has started, so the 20 s limit applies, not the first-turn grace
         boots.connectedSides.clear()
-        for (offset in 5000L..55_000L step 10_000L) run.tick(t0 + offset)   // a minute with no link and no turns
-        assertEquals(RunPhase.RUNNING, run.state(t0 + 55_000).phase)
-        boots.connectedSides.add("L")
         run.tick(t0 + 60_000)
-        run.tick(t0 + 74_999)
-        assertEquals(RunPhase.RUNNING, run.state(t0 + 74_999).phase)
-        run.tick(t0 + 80_000)
-        assertEquals(RunPhase.SAVING, run.state(t0 + 80_000).phase)
-        assertEquals(RunEnd.QUIET, sink.ended.single().endedBy)
-    }
-
-    @Test fun oneBootDownStillEndsOnQuietBecauseTheOtherCouldHaveSeenTurns() {
-        val t0 = startAndZero()
-        boots.connectedSides.remove("L")
-        run.onHalfTurn("R", event(1, side = false), t0 + 1000)
-        run.tick(t0 + 21_000)
-        assertEquals(RunPhase.SAVING, run.state(t0 + 21_000).phase)
+        assertEquals(RunPhase.RUNNING, run.phase())
     }
 
     // saving and done ---------------------------------------------------------------------------------------

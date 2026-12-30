@@ -60,7 +60,11 @@ class SensorSessionService : Service() {
         onGestureOnly = { side -> activeSessionId?.let { logEvent(it, "$side boot has no time sync; gesture sync only") }; updateInfo(side) }) }
     private data class Wait(val opcode: Int, val timeout: Runnable, val action: (RecorderStatus) -> Unit)
     private val waits = mutableMapOf<String, Wait>()
-    private data class Transfer(val capture: SensorCapture, val validator: TransferValidator, val generation: Int, var validating: Boolean = false)
+    private data class Transfer(val capture: SensorCapture, val validator: TransferValidator, val generation: Int, var validating: Boolean = false) {
+        var started = false        // the sensor has accepted DOWNLOAD; earlier blocks belong to an abandoned attempt
+        var rewinds = 0
+        var lastRewindMs = 0L
+    }
     private val modeRequests = ModeRequestTracker()
     private var pendingRecoverySides = emptySet<String>() // Refreshed on the I/O executor for passive readiness updates.
     private val transfers = mutableMapOf<String, Transfer>()
@@ -315,7 +319,8 @@ class SensorSessionService : Service() {
     private var runListener: ((RunState) -> Unit)? = null
     /** True only while a run's GPS is tracking; the foreground type includes location only then. */
     private var gpsTracking = false
-    private val gps by lazy { GpsListener(this) { fix -> runController.onFix(fix) } }
+    private val gps by lazy { GpsListener(this) { fix -> phoneAltitude.onFix(fix); runController.onFix(fix) } }
+    private val phoneAltitude by lazy { PhoneAltitude(this) }
     private val runBoots = object : RunBoots {
         override fun connected(side: String) = clients[side]?.isReady == true
         override fun productionMode(side: String): Boolean? = if (clients[side]?.isReady == true && side in modeSeen && !modeRequests.pending(side, SystemClock.elapsedRealtime())) side in productionSides else null
@@ -323,6 +328,7 @@ class SensorSessionService : Service() {
         override fun zeroed(side: String) = zeroTracker.isZeroed(side)
         override fun flashRetained(side: String) = recorderStates[side]?.let { it.hasSession || it.recording } == true
         override fun flashFull(side: String) = side in runFullSides
+        override fun altitudeM() = phoneAltitude.altitudeM()
         // A run sets the mode itself, so it goes straight to the boot and skips the app-side recording guard.
         override fun setProduction(side: String, production: Boolean): Boolean = requestMode(side, production, ownedRun = true)
         override fun zero(side: String) {
@@ -348,7 +354,11 @@ class SensorSessionService : Service() {
                 if (runSessionId == null) return "Could not start recording. Check the phone's storage and that both boots are connected."
                 runSidesAtStart = RunController.SIDES.filter { clients[it]?.isReady == true && recorderSupported[it] == true }.toSet()
             }
-            val problem = startCoaching(CoachSettingsStore(this@SensorSessionService).settings, demo)
+            var coaching = CoachSettingsStore(this@SensorSessionService).settings
+            // Follow whichever boot is there if the chosen one is not.
+            val chosen = when (coaching.coachBoot) { CoachBoot.LEFT -> "L"; CoachBoot.RIGHT -> "R"; CoachBoot.AUTO -> null }
+            if (!demo && chosen != null && clients[chosen]?.isReady != true) coaching = coaching.copy(coachBoot = CoachBoot.AUTO)
+            val problem = startCoaching(coaching, demo)
             if (problem != null) {
                 // Coaching could not start (for example the earbuds went away): do not run without it.
                 if (demo) runSessionId?.let { store.finishSession(it, System.currentTimeMillis()) } else stopRecording(endBurst = false)
@@ -373,14 +383,18 @@ class SensorSessionService : Service() {
         }
         // Each boot that was recording at the start must have its own capture saved. Reading the captures happens off
         // the main thread (see refreshRunCaptures), so this never waits on the database.
-        override fun flashSaved(): Boolean {
+        override fun flashSaved(without: Set<String>): Boolean {
             if (runSessionId == null || activeSessionId != null || transfers.isNotEmpty()) return false
-            return runSidesAtStart.all { side -> runCaptures.firstOrNull { it.side == side }?.state.let { it == "erased" || it == "unavailable" } }
+            return (runSidesAtStart + runCaptures.map { it.side } - without).all { side ->
+                val own = runCaptures.filter { it.side == side }
+                own.isNotEmpty() && own.all { it.state == "erased" || it.state == "unavailable" }
+            }
         }
-        override fun flashSaveFailed(): Boolean {
+        override fun flashSaveFailed(without: Set<String>): Boolean {
             if (runSessionId == null) return false
-            return storageFailed || recoveryPaused || runCaptures.any { it.state == "lost" } ||
-                runCaptures.any { it.state != "erased" && it.state != "unavailable" && (flashRetries[it.side] ?: 0) >= 3 }
+            val own = runCaptures.filter { it.side !in without }
+            return storageFailed || recoveryPaused || own.any { it.state == "lost" } ||
+                own.any { it.state != "erased" && it.state != "unavailable" && (flashRetries[it.side] ?: 0) >= 3 }
         }
         override fun earbudsReady() = CoachAudio(this@SensorSessionService, {}, {}).headphonesConnected() ||
             CoachSettingsStore(this@SensorSessionService).settings.allowPhoneSpeaker
@@ -390,7 +404,11 @@ class SensorSessionService : Service() {
                 add(ReadinessIssue(IssueKind.CAPTURE_CONFLICT, "Another practice, recording or coaching session is active. Return to it before starting a run.", PreparationAction.RETURN_TO_CAPTURE))
             refreshPendingRecovery()  // the answer lands on a later readiness check, never blocking this one
             if (activeSessionId == null) pendingRecoverySides.forEach { side ->
-                add(ReadinessIssue(IssueKind.RETAINED_DATA, "${if (side == "L") "Left" else "Right"} boot recovery is pending. Finish recovery before starting.", PreparationAction.RECOVER, side))
+                // A boot that is switched off or flat cannot be recovered now, so it must not stop a run.
+                val reachable = clients[side]?.isReady == true
+                add(ReadinessIssue(IssueKind.RETAINED_DATA, "${if (side == "L") "Left" else "Right"} boot recovery is pending. " +
+                    if (reachable) "Finish recovery before starting." else "Recover it when the boot is back.",
+                    PreparationAction.RECOVER, side, if (reachable) IssueSeverity.BLOCKER else IssueSeverity.GUIDANCE))
             }
             RunController.SIDES.filter { progressStore.sensorAddress(it) != null && progressStore.mounting(it) == null }.forEach {
                 add(ReadinessIssue(IssueKind.MOUNTING, "Choose the ${if (it == "L") "left" else "right"} sensor's mounting before dry-ski drills.", PreparationAction.MOUNTING, it, IssueSeverity.GUIDANCE))
@@ -703,6 +721,7 @@ class SensorSessionService : Service() {
             onPong = { pong, recvNs -> clockSync.onPong(side, pong, recvNs) },
             onDisconnected = {
                 clockSync.disconnected(side)
+                transfers[side]?.let { logEvent(it.capture.sessionId, "$side link lost during upload at record ${it.validator.next} of ${it.validator.expected}") }
                 latestOrientation.remove(side)
                 listener?.onBootOrientation(side,null)
                 invalidate(side)
@@ -741,6 +760,16 @@ class SensorSessionService : Service() {
         else { waits.remove(side); retryFlash(side, "Recorder unavailable; flash retained") }
     }
 
+    /** Asks the sensor to send again from the first missing record, on the same connection. The recording is
+     *  stopped and frozen, and the validator still only accepts a contiguous copy. */
+    private fun rewindDownload(side: String, transfer: Transfer) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!transfer.started || transfer.validating || now - transfer.lastRewindMs < 500) return
+        transfer.lastRewindMs = now
+        if (++transfer.rewinds > 500 || clients[side]?.command(RecorderCommand.DOWNLOAD, transfer.validator.next) != true)
+            retryFlash(side, "Download gap or invalid record; restarting safely")
+    }
+
     private fun requestInfo(side: String) {
         if (transfers.containsKey(side) || waits.containsKey(side) || recoveryPaused) return
         send(side, RecorderCommand.INFO) { state -> reconcile(side, state) }
@@ -757,6 +786,13 @@ class SensorSessionService : Service() {
         if (status.opcode == 0x85) {
             val transfer = transfers[side] ?: return
             transferTimeouts.remove(side)?.let(mainHandler::removeCallbacks)
+            if (!transfer.started || transfer.validating) return
+            // The end marker arrived but the last block did not: ask for the rest.
+            if (status.result == 0 && transfer.validator.next < transfer.validator.expected) {
+                transfer.lastRewindMs = 0
+                rewindDownload(side, transfer)
+                return
+            }
             if (!transfer.validator.complete(status)) { retryFlash(side, "Incomplete download; flash retained"); return }
             transfer.validating = true
             // All chunk writes have already been queued on this same executor.
@@ -766,6 +802,7 @@ class SensorSessionService : Service() {
                     mainHandler.post {
                         if (destroyed || generations[side] != transfer.generation || transfers[side] !== transfer) return@post
                         transfers.remove(side)
+                        clients[side]?.holdHighPriority(false)
                         if (!verified || storageFailed) { retryFlash(side, "Saved copy failed validation; flash retained"); return@post }
                         listener?.onHistoryChanged()
                         // Recheck the frozen snapshot before erasing, on this same connection.
@@ -888,6 +925,7 @@ class SensorSessionService : Service() {
         val generation = generations[side] ?: return
         val transfer = Transfer(capture, TransferValidator(state.samples), generation)
         transfers[side] = transfer
+        clients[side]?.holdHighPriority(true)
         store.updateCapture(capture.id, "pending", state.samples, state.dropped)
         ensureForeground()
         acquireWakeLock()
@@ -900,7 +938,7 @@ class SensorSessionService : Service() {
                     send(side, RecorderCommand.DOWNLOAD) { response ->
                         if (response.result != 0 || response.samples != state.samples || response.recording) {
                             retryFlash(side, "Download rejected; flash retained")
-                        } else armTransferTimeout(side)
+                        } else { transfer.started = true; armTransferTimeout(side) }
                     }
                 }
             } catch (error: Exception) { mainHandler.post { if (!destroyed) storageError(error) } }
@@ -909,10 +947,16 @@ class SensorSessionService : Service() {
 
     private fun handleChunk(side: String, chunk: FlashChunk?) {
         val transfer = transfers[side] ?: return
-        if (chunk == null || !transfer.validator.accept(chunk)) {
-            retryFlash(side, "Download gap or invalid record; restarting safely")
+        if (chunk != null && chunk.firstIndex != transfer.validator.next) {
+            // A block was lost, or this one was already on its way before a rewind. Never stored.
+            rewindDownload(side, transfer)
             return
         }
+        if (chunk == null || !transfer.validator.accept(chunk)) {
+            retryFlash(side, "Invalid download record; restarting safely")
+            return
+        }
+        transfer.rewinds = 0   // the limit is on rewinds that get nowhere, not on a long download
         armTransferTimeout(side)
         io.execute {
             try {
@@ -937,6 +981,7 @@ class SensorSessionService : Service() {
         val attempts = (flashRetries[side] ?: 0) + 1
         flashRetries[side] = attempts
         val capture = captures[side]
+        capture?.let { logEvent(it.sessionId, "$side upload retry $attempts: $message") }
         if (capture != null) store.updateCapture(capture.id, "pending", recorderStates[side]?.samples ?: capture.expected,
             recorderStates[side]?.dropped ?: capture.dropped, message)
         invalidate(side)
@@ -1034,9 +1079,10 @@ class SensorSessionService : Service() {
     /** Starts a run. Returns null if it started, otherwise the reason it could not. */
     fun startRun(demo: Boolean): String? {
         if (drillController.active) return "A practice set is active. Return to it or finish it first."
-        if (!demo && (transfers.isNotEmpty() || store.hasPendingRecovery())) return "Finish sensor recovery before starting a run. Open preparation and recovery."
+        if (!demo && (transfers.isNotEmpty() || store.pendingRecoverySides().any { clients[it]?.isReady == true })) return "Finish sensor recovery before starting a run. Open preparation and recovery."
         val reason = runController.start(System.currentTimeMillis(), demo)
         if (reason == null) {
+            if (!demo) phoneAltitude.start()
             runStartedMonitoring = !monitoring
             try { startMonitoring() } catch (error: Exception) {
                 runController.cancel()
@@ -1082,6 +1128,7 @@ class SensorSessionService : Service() {
     }
 
     private fun runFinished() {
+        phoneAltitude.stop()
         if (runStartedMonitoring) { monitoring = false; runStartedMonitoring = false }
         if (runController.phase() != RunPhase.RUNNING) { runSessionId = null }
         settleForeground()
@@ -1460,6 +1507,8 @@ class SensorSessionService : Service() {
                 store.finishSession(id, stopAtMs)
                 mainHandler.post {
                     if (destroyed) return@post
+                    // Failures from earlier disconnects must not stop this recording from downloading.
+                    flashRetries.clear()
                     listener?.onRecordingChanged(null, "Live session saved · recovering sensor flash")
                     listener?.onHistoryChanged()
                     clients.keys.toList().forEach { side -> if (recorderSupported[side] == true) requestInfo(side) }

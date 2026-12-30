@@ -16,9 +16,8 @@ object GestureSync {
     /** Seconds at each end of a recording searched for the stomp. */
     const val WINDOW_SEC = 20.0
     /**
-     * Seconds at the end of a recording searched for the end stomp. Wider than the start window because a run that
-     * ends on its own does so only after 20 s without a half-turn, so a stomp made as the skier stops lands about
-     * 20 s or more before the last sample.
+     * Seconds at the end of a recording searched for the end stomp. Wider than the start window because a skier may
+     * stomp some way before pressing Stop, and a piece of a run ends on the lift, well after the stomp.
      */
     const val END_WINDOW_SEC = 45.0
     /** A recording shorter than this cannot hold two well separated windows. */

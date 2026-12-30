@@ -57,7 +57,7 @@ The JVM tests cover the run state machine, the zero confirmation, the chimes and
 2. Tap the boot-mode button. Both boots change between Training and On snow (check `http://ski-s3.local/api/v1/status` goes silent in On snow and returns in Training).
 3. Tap Start run. Expect the boots to switch to On snow, "Stand upright. Hold still.", both marks turning solid after about a second of stillness, then the start chime and the metronome. Repeat while deliberately moving one boot: expect it to time out after 15 s naming that boot, and Try again to work.
 4. Ski or roll the boots for a minute with the phone locked in a pocket. Expect the notification "Run in progress" with the elapsed time and turn count, the coaching chirps, and the Stop action working with the screen off.
-5. Stop moving for 20 s. Expect the end chime, the run ending by itself, and the notification changing to "Saving run data".
+5. Press Stop run. Expect the end chime and the notification changing to "Saving run data" (a rest no longer ends a run).
 6. Switch one boot off for 30 s during a run, then back on. Expect a banner naming it, the run continuing, and a "lost its link" note in the summary.
 7. Walk out of range for a minute with both boots, then return. Expect the run to carry on or end sensibly, no crash, and the gap shown.
 8. After the end chime, watch the saving progress while riding a lift. Record how long the download takes for a full 10-minute recording. Expect the boots to return to the mode they were in once saving finishes, and the Done summary.
@@ -93,7 +93,7 @@ Observed on the Pixel 9a emulator (13 October 2026): the Ready screen's GPS row 
 
 - [ ] Prompt text: the run Ready, Running and Done screens and the Geek mode Record screen tell the skier to stomp both boots together at the start and again at the end.
 - [ ] Surface: stomp on a hard floor or packed snow, both boots landing at the same instant, about a second apart from any other bump. Try a soft surface (deep snow, carpet) and note whether the aligner still accepts it.
-- [ ] Record about a minute with a stomp in the first 20 s and one as you stop (up to 45 s before the recording ends; for an auto-ended run that is about 20 s before the end). The Details tab line under Recording health shows the stomp offset, the ping offset and their difference; `gesture-sync.json` in the export agrees, and `second_boot_windows_from_pings` is true when the connect bursts were stored.
+- [ ] Record about a minute with a stomp in the first 20 s and one as you stop (up to 45 s before the recording ends). The Details tab line under Recording health shows the stomp offset, the ping offset and their difference; `gesture-sync.json` in the export agrees, and `second_boot_windows_from_pings` is true when the connect bursts were stored.
 - [ ] Record the same with the boots stomped one after the other instead of together: the result should not be trusted (the offset should show the delay); note what it reports.
 - [ ] Refusals read sensibly and are not guesses: no end stomp (no clear stomp), a double stomp in one window (more than one comparable stomp), a stomp on one boot only, a recording under 45 s (too short), one boot missing.
 - [ ] Compare stomp and ping offsets over several sessions and note the typical difference and its sign; this measures the ping bias described in `docs/clock-sync-design.md` ('Known bias').
@@ -252,3 +252,18 @@ Whole-day tracking (`DayTrackingService`), the day report, the ski day and resor
 - [ ] Physical boots: initial neutral/count-in, pause halfway through a movement, reconnect and resume from neutral/count-in. The unfinished movement is discarded and no timing pair crosses inactive intervals. Raw capture/markers remain available.
 - [ ] Phone audio: test permitted earbuds/speaker volume and cue meanings; unplug earbuds, take a call, lose focus and reconnect. Guided scoring pauses and all queued sounds stop; recovery requires explicit Resume. No overlapping preview/metronome remains after Finish/background/process restart.
 - [ ] Phone screen off/pocket and notification return: capture continues, Pause remains explicit, completion is audible and source/result/interval metadata agree. Gloves/outdoor usability and audio routing require real-device validation.
+
+## Run pieces and lift upload checks
+
+Not yet run on hardware.
+
+1. Climb about 20 m with the phone in a pocket and the screen off (stairs or a hill): the end chime plays, the boots upload, the start chime plays and a new session records.
+2. Keep climbing after the restart: no second upload until you have gone down about 10 m.
+3. Sit still for several minutes: the run keeps recording.
+4. Leave a run for 25 minutes on the flat: it uploads and restarts by itself.
+5. Press Stop during an upload: it finishes and does not restart.
+6. Move out of range or switch a boot off during an upload: the data stays on the boot and recording does not restart over it.
+7. Note how often a climb uploads wrongly (walking, short rises), especially on a phone without a barometer.
+8. Start a run with only one boot powered: it starts, with a note that the other is not connected.
+9. Switch one boot off mid-run: the upload waits about a minute, then recording restarts with the other. Switch it on again: its old piece uploads and it rejoins.
+10. Press Stop with a boot off: the finish screen says its data was not collected.

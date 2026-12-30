@@ -20,6 +20,8 @@ constexpr char kSessionPath[] = "/openski-session.bin";
 constexpr size_t kRecordSize = 16;
 constexpr size_t kBatchRecords = 16;
 constexpr size_t kQueueRecords = 256;
+// Batches between flushes to flash, about 1.2 s at 104 Hz: the most a power cut can lose beyond the queue.
+constexpr size_t kBatchesPerFlush = 8;
 constexpr uint8_t kStorageLimitPercent = 70;
 constexpr char kWriterTaskName[] = "ski-log";
 
@@ -44,6 +46,25 @@ uint32_t lastSeenMonitorCount = 0;
 // Set when a record could not be queued; the next record that is queued carries the
 // "dropped before" flag (a flag set on the dropped record would be lost with it).
 bool droppedBeforeNext = false;
+// The writer task keeps the session file open while recording. Reopening it for every batch made each write
+// take about 280 ms once the file passed about 25 KB, far slower than the 154 ms a batch holds, so samples
+// were dropped. Only the writer task touches sessionFile; fileOpen tells the others when it is closed.
+File sessionFile;
+size_t batchesSinceFlush = 0;
+volatile bool fileOpen = false;
+
+// Used by the loop task only (start, erase and readRecords).
+File readFile;
+
+void closeReadFile() {
+  if (readFile) readFile.close();
+}
+
+void closeSessionFile() {
+  if (sessionFile) sessionFile.close();
+  batchesSinceFlush = 0;
+  fileOpen = false;
+}
 
 void putUint16(uint8_t* out, uint16_t value) {
   out[0] = static_cast<uint8_t>(value & 0xff);
@@ -98,13 +119,19 @@ void setStorageFailure() {
 
 bool flushBatch(const uint8_t* bytes, size_t count) {
   if (count == 0) return true;
-  File file = SPIFFS.open(kSessionPath, FILE_APPEND);
-  if (!file) return false;
+  if (!sessionFile) {
+    sessionFile = SPIFFS.open(kSessionPath, FILE_APPEND);
+    if (!sessionFile) return false;
+    fileOpen = true;
+  }
   const size_t byteCount = count * kRecordSize;
-  const size_t written = file.write(bytes, byteCount);
-  file.flush();
-  file.close();
-  if (written != byteCount) return false;
+  if (sessionFile.write(bytes, byteCount) != byteCount) return false;
+  if (++batchesSinceFlush >= kBatchesPerFlush) {
+    sessionFile.flush();
+    batchesSinceFlush = 0;
+  }
+  // The last batch of a stopped recording is closed before it stops counting as pending.
+  if (!recording && uxQueueMessagesWaiting(recordQueue) == 0) closeSessionFile();
 
   portENTER_CRITICAL(&stateMux);
   pendingSampleCount -= static_cast<uint32_t>(count);
@@ -118,7 +145,7 @@ void writerTask(void*) {
   QueuedRecord next{};
 
   for (;;) {
-    const TickType_t wait = batchCount == 0 ? portMAX_DELAY : pdMS_TO_TICKS(100);
+    const TickType_t wait = batchCount == 0 && !fileOpen ? portMAX_DELAY : pdMS_TO_TICKS(100);
     if (xQueueReceive(recordQueue, &next, wait) == pdTRUE) {
       memcpy(batch + batchCount * kRecordSize, next.bytes, kRecordSize);
       ++batchCount;
@@ -128,9 +155,12 @@ void writerTask(void*) {
     if (batchCount > 0) {
       const size_t writtenCount = batchCount;
       if (!flushBatch(batch, writtenCount)) {
+        closeSessionFile();
         setStorageFailure();
       }
       batchCount = 0;
+    } else if (!recording) {
+      closeSessionFile();  // stopped exactly on a batch boundary
     }
   }
 }
@@ -234,7 +264,8 @@ Status status() {
 }
 
 bool start() {
-  if (!storageReady || recording || sessionExists || pendingSampleCount != 0) return false;
+  if (!storageReady || recording || sessionExists || pendingSampleCount != 0 || fileOpen) return false;
+  closeReadFile();
   if (SPIFFS.exists(kSessionPath) && !SPIFFS.remove(kSessionPath)) return false;
   File file = SPIFFS.open(kSessionPath, "w");
   if (!file) return false;
@@ -260,15 +291,16 @@ bool stop() {
   portEXIT_CRITICAL(&stateMux);
 
   const unsigned long startedAt = millis();
-  while (pendingSampleCount > 0 && millis() - startedAt < 5000) delay(1);
-  const bool saved = pendingSampleCount == 0 && !storageError;
+  while ((pendingSampleCount > 0 || fileOpen) && millis() - startedAt < 5000) delay(1);
+  const bool saved = pendingSampleCount == 0 && !fileOpen && !storageError;
   Serial.printf("Recorder stopped: %lu samples%s\n",
                 static_cast<unsigned long>(sampleCount), saved ? "" : " (flush incomplete)");
   return saved;
 }
 
 bool erase() {
-  if (!storageReady || recording || pendingSampleCount != 0) return false;
+  if (!storageReady || recording || pendingSampleCount != 0 || fileOpen) return false;
+  closeReadFile();
   if (SPIFFS.exists(kSessionPath) && !SPIFFS.remove(kSessionPath)) return false;
   portENTER_CRITICAL(&stateMux);
   sessionExists = false;
@@ -284,20 +316,23 @@ bool erase() {
 bool readRecords(uint32_t firstRecord, uint8_t* destination, size_t maxRecords,
                  size_t& recordsRead) {
   recordsRead = 0;
-  if (!storageReady || recording || pendingSampleCount != 0 || destination == nullptr) return false;
+  if (!storageReady || recording || pendingSampleCount != 0 || fileOpen || destination == nullptr) return false;
   if (firstRecord >= sampleCount || maxRecords == 0) return firstRecord == sampleCount;
 
-  File file = SPIFFS.open(kSessionPath, FILE_READ);
-  if (!file || !file.seek(static_cast<uint32_t>(firstRecord * kRecordSize), SeekSet)) {
-    if (file) file.close();
+  // A download asks for consecutive blocks, and opening and seeking in SPIFFS takes a few hundred ms on a
+  // large file, so the read handle stays open between calls and seeks only when the position differs.
+  if (!readFile) readFile = SPIFFS.open(kSessionPath, FILE_READ);
+  const uint32_t offset = static_cast<uint32_t>(firstRecord * kRecordSize);
+  if (!readFile || (readFile.position() != offset && !readFile.seek(offset, SeekSet))) {
+    closeReadFile();
     return false;
   }
 
   for (size_t i = 0; i < maxRecords && firstRecord + i < sampleCount; ++i) {
-    if (file.read(destination + i * kRecordSize, kRecordSize) != kRecordSize) break;
+    if (readFile.read(destination + i * kRecordSize, kRecordSize) != kRecordSize) break;
     ++recordsRead;
   }
-  file.close();
+  if (recordsRead == 0 || firstRecord + recordsRead >= sampleCount) closeReadFile();
   return recordsRead > 0;
 }
 

@@ -252,3 +252,17 @@ Question: is the tilt-compensated vertical acceleration in the starter calculati
 Left XIAO (LSM6DSOX, 192.168.43.185, on the battery) steady on the bench, 120 readings over 25 s through `/api/v1/imu`. Accelerometer standard deviation 0.0055 to 0.0069 m/s² per axis (peak to peak up to 0.043); |a| 9.957 m/s², SD 0.0053. Gyro SD 0.0004 to 0.0005 rad/s per axis (peak to peak 0.0024), resting bias about -0.001, 0.002 and -0.013 rad/s.
 
 Sleep with motion wake (`POST /api/v1/sleep`, build d3c25e5-dirty): thresholds 0.1 m/s² on any accelerometer axis and 0.1 rad/s on any gyro axis against a 0.5 s baseline. Steady on the bench the board stayed asleep and unreachable. After about 131 s it was picked up and wiggled and woke on the accelerometer at a 0.196 m/s² change (`GET /api/v1/sleep`), then rejoined Wi-Fi. Phone reconnect and live gyro after the wake were not yet confirmed here. Battery current while asleep not yet measured.
+
+## 30 December 2026: flash recorder and download on the left XIAO boot
+
+Hardware: XIAO ESP32-S3 with LSM6DSOX (left boot), Pixel 9a. Uncommitted build on `feat/production-board-2`.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Records dropped while recording | 640 in 36 s | 0 in 77 to 92 s |
+| Download of about 92 s of recording (9,361 records) | about 170 s | 24 s |
+| Download of 31 s of recording (3,201 records), started automatically on stop | not measured | about 4 s |
+
+Causes: SPIFFS was reopened for every 16-record write batch and for every download chunk; the app also carried a limit of 3 failed recorder requests over into later recordings, so a download could be skipped after earlier disconnects.
+
+The longest gap between records was 27 ms. Downloads were measured with the phone next to the board; a 10-minute recording and both boots together have not been tried. The right boot has not received these changes.

@@ -1,7 +1,33 @@
 package com.openski.android
 
 enum class RunPhase { READY, ZEROING, RUNNING, SAVING, DONE }
-enum class RunEnd { QUIET, MANUAL, ERROR }
+/** Why a piece of a run ended. QUIET is no longer produced; it stays for runs already stored. */
+enum class RunEnd { QUIET, MANUAL, ERROR, CLIMB, LIMIT }
+
+/** Notices the phone going uphill: true once per climb, and not again until the skier has gone down. */
+class ClimbDetector {
+    private var armed = true
+    private var low: Double? = null
+    private var high = 0.0
+
+    fun add(altitudeM: Double): Boolean {
+        if (!armed) {
+            high = maxOf(high, altitudeM)
+            if (high - altitudeM >= REARM_DESCENT_M) { armed = true; low = altitudeM }
+            return false
+        }
+        val from = minOf(low ?: altitudeM, altitudeM).also { low = it }
+        if (altitudeM - from < CLIMB_M) return false
+        armed = false
+        high = altitudeM
+        return true
+    }
+
+    companion object {
+        const val CLIMB_M = 20.0
+        const val REARM_DESCENT_M = 10.0
+    }
+}
 
 /** What the run needs from the boots and the phone. The service implements it; tests fake it. Sides are "L" and "R". */
 interface RunBoots {
@@ -25,11 +51,13 @@ interface RunBoots {
     /** Percent of this boot's flash downloaded, or null when nothing is downloading. */
     fun saveProgress(side: String): Int?
     /** Every boot's flash for this run is downloaded, checked and erased. */
-    fun flashSaved(): Boolean
-    fun flashSaveFailed(): Boolean
+    fun flashSaved(without: Set<String> = emptySet()): Boolean
+    fun flashSaveFailed(without: Set<String> = emptySet()): Boolean
     fun earbudsReady(): Boolean
     fun storageOk(): Boolean
     fun preparationIssues(): List<ReadinessIssue> = emptyList()
+    /** The phone's height in metres, only differences matter. Null when it cannot tell. */
+    fun altitudeM(): Double? = null
 }
 
 /** Phone location for a run. The service implements it; tests fake it. */
@@ -87,10 +115,13 @@ data class RunState(
     val elapsedMs: Long, val turns: Map<String, Int>, val lastVerdict: CoachVerdict?, val zeroed: Map<String, Boolean>,
     val saveProgress: Map<String, Int?>, val banner: String?, val summary: RunSummary?,
     val connected: Map<String, Boolean>, val earbuds: Boolean,
+    /** Uploading a piece of the run; recording restarts when it finishes. */
+    val continuing: Boolean = false,
 )
 
 /**
- * The run lifecycle: Ready, Zeroing, Running, Saving, Done. Pure logic: time comes in as arguments and the boots,
+ * The run lifecycle: Ready, Zeroing, Running, Saving, Done. A run is recorded in pieces: a climb or the time limit
+ * ends one, and once it is saved the next begins, until Stop. Pure logic: time comes in as arguments and the boots,
  * phone and database are reached through [RunBoots] and [RunSink]. It compares dry-ski boot roll with a training
  * target and says nothing about on-snow technique.
  */
@@ -119,7 +150,14 @@ class RunController(
     private val gapStart = mutableMapOf<String, Long>()
     private val gaps = mutableListOf<RunGap>()
     private var summary: RunSummary? = null
-    private var resumedAt = 0L
+    private var continuing = false
+    private var pieceStartedAt = 0L
+    private var climb = ClimbDetector()
+    private var gapMs = 0L
+    private var capped = false
+    /** Boots that have been connected at some point in this run. */
+    private val used = mutableSetOf<String>()
+    private val offlineSince = mutableMapOf<String, Long>()
     private val pendingRestore = mutableSetOf<String>()
     private var gpsOn = false
     private var gpsProblem: String? = null
@@ -139,10 +177,14 @@ class RunController(
     fun readiness(forDemo: Boolean = false): Readiness {
         val issues = mutableListOf<ReadinessIssue>()
         if (!forDemo) {
-            SIDES.filter { !boots.connected(it) }.forEach {
-                issues += ReadinessIssue(IssueKind.CONNECTION, "Connect your ${name(it)} boot", PreparationAction.CONNECT, it)
+            // One boot is enough: a flat battery or a fault on the other must not stop the skier recording.
+            val present = SIDES.filter { boots.connected(it) }
+            SIDES.filterNot { it in present }.forEach {
+                issues += if (present.isEmpty()) ReadinessIssue(IssueKind.CONNECTION, "Connect your ${name(it)} boot", PreparationAction.CONNECT, it)
+                else ReadinessIssue(IssueKind.CONNECTION, "The ${name(it)} boot is not connected. The run records the ${name(present.single())} boot only.",
+                    PreparationAction.CONNECT, it, IssueSeverity.GUIDANCE)
             }
-            SIDES.filter { boots.flashRetained(it) }.forEach {
+            present.filter { boots.flashRetained(it) }.forEach {
                 issues += ReadinessIssue(IssueKind.RETAINED_DATA, "The ${name(it)} boot still holds an unsaved recording. Recover it before starting.", PreparationAction.RECOVER, it)
             }
         }
@@ -167,12 +209,15 @@ class RunController(
         turns = mutableMapOf("L" to 0, "R" to 0)
         matched = 0; offTarget = 0; unclear = 0
         lastVerdict = null; firstTurnAt = null; lastTurnAt = null
-        gaps.clear(); gapStart.clear(); changed.clear(); summary = null; resumedAt = 0L
+        gaps.clear(); gapStart.clear(); changed.clear(); summary = null
+        continuing = false; climb = ClimbDetector(); gapMs = 0; capped = false
+        used.clear(); offlineSince.clear()
+        if (!demo) used.addAll(SIDES.filter { boots.connected(it) })
         // A restore that could not be delivered after an earlier run is still owed: carry it into this run.
         changed.addAll(pendingRestore); pendingRestore.clear()
         modeBefore = SIDES.associateWith { boots.productionMode(it) }
         if (!demo) {
-            for (side in SIDES) {
+            for (side in used) {
                 if (modeBefore[side] != true) { changed.add(side); boots.setProduction(side, true) }
                 boots.zero(side)
             }
@@ -198,7 +243,7 @@ class RunController(
 
     fun retryZero(nowMs: Long) {
         if (phase != RunPhase.ZEROING || !zeroTimedOut) return
-        SIDES.filterNot { boots.zeroed(it) }.forEach { boots.zero(it) }
+        SIDES.filter { boots.connected(it) && !boots.zeroed(it) }.forEach { boots.zero(it) }
         zeroStartedAt = nowMs
         zeroTimedOut = false
         gpsOn = startGps()   // the skier is looking at the screen again
@@ -207,6 +252,13 @@ class RunController(
 
     fun stop(nowMs: Long) {
         if (phase == RunPhase.RUNNING) end(nowMs, RunEnd.MANUAL)
+        else if (phase == RunPhase.SAVING && continuing) {
+            // Already uploading: finish that, then stop instead of recording again.
+            continuing = false
+            endedBy = RunEnd.MANUAL
+            location.stop()
+            message = "Run ended. Saving boot data"
+        }
     }
 
     /** Stops waiting for the boots' data. The recovery carries on in the service; the modes are left as they are. */
@@ -260,27 +312,33 @@ class RunController(
     fun tick(nowMs: Long) {
         when (phase) {
             RunPhase.ZEROING -> when {
-                demo || SIDES.all { boots.zeroed(it) } -> beginRun(nowMs)
+                demo || allConnectedZeroed() -> beginRun(nowMs)
                 !zeroTimedOut && nowMs - zeroStartedAt >= ZERO_TIMEOUT_MS -> {
                     zeroTimedOut = true
                     // A stalled zero must not leave GPS and the location indicator on for the whole lift ride.
                     location.stop(); gpsOn = false
-                    val waiting = SIDES.filterNot { boots.zeroed(it) }.joinToString(" and ") { name(it) }
+                    val waiting = SIDES.filter { it in used && !boots.zeroed(it) }.joinToString(" and ") { name(it) }
                     message = "The $waiting boot has not zeroed. Hold still, or check it is connected."
                 }
             }
             RunPhase.RUNNING -> {
                 trackLinks(nowMs)
-                val last = lastTurnAt
-                val limit = if (last == null) FIRST_TURN_MS else QUIET_MS
-                // With no boot connected nothing can be heard, so silence means nothing: the quiet clock restarts when one returns.
-                if (nowMs - maxOf(last ?: runStartedAt, resumedAt) >= limit) end(nowMs, RunEnd.QUIET)
+                when {
+                    climbed() -> end(nowMs, RunEnd.CLIMB)
+                    nowMs - pieceStartedAt >= MAX_PIECE_MS -> end(nowMs, RunEnd.LIMIT)
+                }
             }
-            RunPhase.SAVING -> when {
-                demo -> if (nowMs - savingStartedAt >= DEMO_SAVE_MS) finish(nowMs, saved = true)
-                nowMs - savingStartedAt >= SAVE_TIMEOUT_MS -> finish(nowMs, saved = false, message = LATER_MESSAGE)
-                boots.flashSaveFailed() -> finish(nowMs, saved = false, message = FAILED_MESSAGE)
-                boots.flashSaved() -> finish(nowMs, saved = true)
+            RunPhase.SAVING -> {
+                climbed()   // followed through the upload, so a descent made meanwhile re-arms it
+                val offline = if (demo) emptySet() else SIDES.filterNot { boots.connected(it) }.toSet()
+                offlineSince.keys.retainAll(offline)
+                offline.forEach { offlineSince.putIfAbsent(it, nowMs) }
+                when {
+                    demo -> if (nowMs - savingStartedAt >= DEMO_SAVE_MS) saved(nowMs)
+                    nowMs - savingStartedAt >= SAVE_TIMEOUT_MS -> giveUp(nowMs, LATER_MESSAGE)
+                    boots.flashSaveFailed(without = offline) -> giveUp(nowMs, FAILED_MESSAGE)
+                    boots.flashSaved(without = missing(nowMs)) -> saved(nowMs)
+                }
             }
             else -> Unit
         }
@@ -301,56 +359,95 @@ class RunController(
             "The ${gapStart.keys.sorted().joinToString(" and ") { name(it) }} boot lost its link. Reconnecting" else null
         return RunState(phase, readiness(), demo, message, zeroTimedOut, elapsed, turns.toMap(), lastVerdict,
             SIDES.associateWith { demo || boots.zeroed(it) }, progress, banner, summary,
-            SIDES.associateWith { boots.connected(it) }, boots.earbudsReady())
+            SIDES.associateWith { boots.connected(it) }, boots.earbudsReady(), phase == RunPhase.SAVING && continuing)
     }
 
     /** Reads who is connected from the boots themselves, so every way a link can drop is noticed and timed. */
     private fun trackLinks(nowMs: Long) {
         if (demo) return
-        for (side in SIDES) {
+        used.addAll(SIDES.filter { boots.connected(it) })
+        for (side in used) {
             if (!boots.connected(side)) gapStart.putIfAbsent(side, nowMs)
             else gapStart.remove(side)?.let { gaps.add(RunGap(side, it, nowMs)) }
         }
-        if (SIDES.none { boots.connected(it) }) resumedAt = nowMs
     }
 
     private fun beginRun(nowMs: Long) {
         // The boots zeroed after the timeout stopped GPS: try once more, best effort (it may be refused in a pocket).
         if (!gpsOn && zeroTimedOut && !demo && location.enabled) gpsOn = startGps()
-        val problem = boots.beginSession(demo)
-        if (problem != null) {
-            message = problem
-            location.stop(); gpsOn = false
-            restoreMode()
-            phase = RunPhase.READY
-            return
-        }
+        runStartedAt = nowMs
+        val problem = beginPiece(nowMs) ?: return
+        message = problem
+        location.stop(); gpsOn = false
+        restoreMode()
+        phase = RunPhase.READY
+    }
+
+    /** Starts recording the next piece. Returns why it could not, or null once it is running. */
+    private fun beginPiece(nowMs: Long): String? {
+        boots.beginSession(demo)?.let { return it }
         val settings = coach().normalised()
         sink.started(RunStartInfo(nowMs, demo, settings.target(), settings.targetLabel(), settings.windowSize,
             settings.coachBoot.name, modeBefore, gps = gpsOn))
-        runStartedAt = nowMs
+        pieceStartedAt = nowMs
+        firstTurnAt = null; lastTurnAt = null; gaps.clear()
+        continuing = false
         phase = RunPhase.RUNNING
         message = ""
+        return null
     }
+
+    private fun allConnectedZeroed(): Boolean {
+        val present = SIDES.filter { boots.connected(it) }
+        used.addAll(present)
+        return present.isNotEmpty() && present.all { boots.zeroed(it) }
+    }
+
+    /** Boots gone for long enough that the upload stops waiting for them. Their data stays on them. */
+    private fun missing(nowMs: Long) = offlineSince.filterValues { nowMs - it >= MISSING_BOOT_MS }.keys.toSet()
+
+    private fun climbed() = !demo && boots.altitudeM()?.let { climb.add(it) } == true
 
     private fun end(nowMs: Long, reason: RunEnd) {
         gapStart.toMap().forEach { (side, start) -> gaps.add(RunGap(side, start, nowMs)) }
         gapStart.clear()
+        gapMs += gaps.sumOf { it.endMs - it.startMs }
+        continuing = reason == RunEnd.CLIMB || reason == RunEnd.LIMIT
         boots.endSession()
-        location.stop()
+        // Between pieces GPS stays on: Android would not let it start again with the phone in a pocket.
+        if (!continuing) location.stop()
         endedAt = nowMs
         endedBy = reason
         savingStartedAt = nowMs
         sink.ended(RunEndInfo(nowMs, reason, firstTurnAt, lastTurnAt, gaps.toList()))
         phase = RunPhase.SAVING
-        message = "Run ended. Saving boot data"
+        message = if (continuing) "Uploading. Recording restarts when it finishes" else "Run ended. Saving boot data"
     }
+
+    /** A piece is safely on the phone: record the next one, or finish. */
+    private fun saved(nowMs: Long) {
+        capped = capped || (!demo && SIDES.any { boots.flashFull(it) })
+        if (!continuing) {
+            val left = missing(nowMs).filter { it in used }
+            finish(nowMs, saved = true, message = if (left.isEmpty()) "" else
+                "The ${left.joinToString(" and ") { name(it) }} boot was not connected, so its data was not collected. It stays on the boot; recover it when the boot is back.")
+            return
+        }
+        if (!demo && SIDES.none { boots.connected(it) }) return   // wait for a boot to come back
+        val problem = beginPiece(nowMs) ?: return
+        finish(nowMs, saved = true, message = "Recording did not restart: $problem")
+    }
+
+    private fun giveUp(nowMs: Long, why: String) = finish(nowMs, saved = false, message = why)
 
     private fun finish(nowMs: Long, saved: Boolean, message: String = "") {
         if (saved) restoreMode()
+        if (continuing) location.stop()   // end() leaves GPS on between pieces
+        continuing = false
+        capped = capped || (!demo && SIDES.any { boots.flashFull(it) })
         this.message = message
         summary = RunSummary(endedAt - runStartedAt, endedBy, turns.toMap(), matched, offTarget, unclear,
-            !demo && SIDES.any { boots.flashFull(it) }, gaps.sumOf { it.endMs - it.startMs }.div(1000).toInt(),
+            capped, (gapMs / 1000).toInt(),
             gpsOn, if (gpsOn) RunTrack.summarize(fixes) else null, if (gpsOn) null else gpsProblem)
         phase = RunPhase.DONE
     }
@@ -374,11 +471,10 @@ class RunController(
     companion object {
         val SIDES = listOf("L", "R")
         const val ZERO_TIMEOUT_MS = 15_000L
-        /** No half-turn for this long after the last one ends the run. */
-        const val QUIET_MS = 20_000L
-        /** Before the first half-turn the skier is still getting going, so the limit is longer. */
-        const val FIRST_TURN_MS = 120_000L
+        /** A boot holds about 26 minutes at full rate, so a piece is uploaded before then. */
+        const val MAX_PIECE_MS = 25 * 60_000L
         const val DEMO_SAVE_MS = 6_000L
+        const val MISSING_BOOT_MS = 60_000L
         /** Give up waiting for the boots' data after this long; the recovery carries on in the service. */
         const val SAVE_TIMEOUT_MS = 30 * 60_000L
         const val FAILED_MESSAGE = "Saving did not finish. The boots keep their data and stay in on-snow mode; open preparation and retry recovery."

@@ -571,10 +571,15 @@ void notifyNextRecordChunk() {
   frame[1] = static_cast<uint8_t>(downloadOffset & 0xff);
   frame[2] = static_cast<uint8_t>((downloadOffset >> 8) & 0xff);
   frame[3] = static_cast<uint8_t>((downloadOffset >> 16) & 0xff);
-  recorderDataCharacteristic->setValue(frame, kTransferHeaderSize + recordsRead * kRecordSize);
-  recorderDataCharacteristic->notify();
-  downloadOffset += static_cast<uint32_t>(recordsRead);
+  // Not NimBLECharacteristic::notify(): it discards the result, so a chunk refused because the host's buffers
+  // were full was lost and the download moved on past it. Advance only once the stack has taken the chunk.
   lastTransferMs = now;
+  os_mbuf* chunk = ble_hs_mbuf_from_flat(frame, kTransferHeaderSize + recordsRead * kRecordSize);
+  if (chunk == nullptr ||
+      ble_gattc_notify_custom(connectionId, recorderDataCharacteristic->getHandle(), chunk) != 0) {
+    return;  // the same records are sent again on a later tick
+  }
+  downloadOffset += static_cast<uint32_t>(recordsRead);
 }
 }  // namespace
 

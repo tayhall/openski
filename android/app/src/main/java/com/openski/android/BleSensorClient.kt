@@ -130,6 +130,19 @@ class BleSensorClient(
 
     /** Asks for a shorter connection interval (high) while a ping burst runs, then back to the default (balanced). */
     fun setHighPriority(high: Boolean) {
+        applyPriority(high || bulkTransfer)
+    }
+
+    /** A flash download needs the short interval throughout: the sensor sends a block every 10 ms, and on the
+     *  balanced interval blocks are lost. While held, a ping burst ending cannot lower the priority. */
+    fun holdHighPriority(hold: Boolean) {
+        bulkTransfer = hold
+        applyPriority(hold)
+    }
+
+    private var bulkTransfer = false
+
+    private fun applyPriority(high: Boolean) {
         val connection = gatt ?: return
         try {
             connection.requestConnectionPriority(if (high) BluetoothGatt.CONNECTION_PRIORITY_HIGH else BluetoothGatt.CONNECTION_PRIORITY_BALANCED)

@@ -145,7 +145,7 @@ class RunActivity : Activity() {
         val text = when (s.phase) {
             RunPhase.ZEROING -> "Stand upright and hold still."
             RunPhase.RUNNING -> "Run started."
-            RunPhase.SAVING -> "Run ended. Saving boot data."
+            RunPhase.SAVING -> if (s.continuing) "Uploading. Recording restarts when it finishes." else "Run ended. Saving boot data."
             RunPhase.DONE -> "Run finished."
             RunPhase.READY -> return
         }
@@ -195,7 +195,8 @@ class RunActivity : Activity() {
                 add(PhaseLayout.Action("cancel", "Cancel", Snow.ButtonKind.QUIET) { service?.cancelRun() })
             }
             RunPhase.RUNNING -> listOf(PhaseLayout.Action("stop", "Stop run") { service?.stopRun() })
-            RunPhase.SAVING -> listOf(PhaseLayout.Action("background", "Continue saving in background", Snow.ButtonKind.SECONDARY) { service?.abandonRunSave() })
+            RunPhase.SAVING -> if (s.continuing) listOf(PhaseLayout.Action("stop", "Stop run") { service?.stopRun() })
+                else listOf(PhaseLayout.Action("background", "Continue saving in background", Snow.ButtonKind.SECONDARY) { service?.abandonRunSave() })
             RunPhase.DONE -> emptyList()
         }
         phaseLayout.controls(controls, if (s.phase == RunPhase.READY && !s.readiness.ok) s.readiness.reason else null)
@@ -318,12 +319,13 @@ class RunActivity : Activity() {
         verdictView = t(verdictLine(s), Snow.Type.BODY).also { column.add(it, top = 12, bottom = 16) }
         s.banner?.let { column.add(t(it, Snow.Type.STRONG), bottom = 16) }
         column.add(t(GestureSyncPrompts.RUNNING, Snow.Type.STRONG), bottom = 12)
-        column.add(t("You can lock the phone and put it in your pocket. The run ends by itself after a quiet spell.", Snow.Type.CAPTION, Snow.INK_SOFT), top = 16)
+        column.add(t("You can lock the phone and put it in your pocket. It uploads on the way up, or after 25 minutes, and records again. Stop the run when you have finished.", Snow.Type.CAPTION, Snow.INK_SOFT), top = 16)
     }
 
     private fun saving(column: LinearLayout, s: RunState) {
-        column.add(t("Run ended", Snow.Type.HERO))
-        column.add(t("Saving boot data. Keep the boots on and nearby; you can ride the lift and close the app.", Snow.Type.BODY, Snow.INK_SOFT), top = 4, bottom = 16)
+        column.add(t(if (s.continuing) "Uploading" else "Run ended", Snow.Type.HERO))
+        column.add(t(if (s.continuing) "Keep the boots on and nearby. Recording restarts when the upload finishes."
+            else "Saving boot data. Keep the boots on and nearby; you can ride the lift and close the app.", Snow.Type.BODY, Snow.INK_SOFT), top = 4, bottom = 16)
         if (s.demo) {
             val card = Snow.card(this, 18)
             progressViews = RunController.SIDES.associateWith { side ->
@@ -333,7 +335,7 @@ class RunActivity : Activity() {
         } else {
             column.add(RecoveryCard(this, service?.lastRunId()), bottom = 16)
         }
-        column.add(t("Saving carries on in the background; the boots stay in On snow mode until you switch them back.", Snow.Type.CAPTION, Snow.INK_SOFT), top = 8)
+        if (!s.continuing) column.add(t("Saving carries on in the background; the boots stay in On snow mode until you switch them back.", Snow.Type.CAPTION, Snow.INK_SOFT), top = 8)
     }
 
     private fun done(column: LinearLayout, s: RunState) {
