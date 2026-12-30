@@ -92,6 +92,10 @@ class UpdateSession {
     received_ = 0;
   }
 
+  // A transfer the sender has abandoned with the link still up would otherwise block recording and sleep.
+  void touch(uint32_t nowMs) { lastMs_ = nowMs; }
+  bool expired(uint32_t nowMs, uint32_t limitMs) const { return active_ && nowMs - lastMs_ >= limitMs; }
+
   uint32_t received() const { return received_; }
   uint32_t size() const { return size_; }
   bool active() const { return active_; }
@@ -102,6 +106,7 @@ class UpdateSession {
   size_t signatureLength_ = 0;
   uint32_t size_ = 0;
   uint32_t received_ = 0;
+  uint32_t lastMs_ = 0;
   bool active_ = false;
 };
 

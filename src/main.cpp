@@ -54,7 +54,6 @@ void loop() {
   openski::bluetooth::tick();
   openski::mode::tick();
   openski::updater::tick();
-  openski::trial::tick();
   openski::diagnostics::tick();
   openski::battery::tick();
   openski::sleep::tick();  // blocks while asleep

@@ -36,6 +36,9 @@ class UpdatesActivity : Activity() {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             service = (binder as? SensorSessionService.LocalBinder)?.service
+            if (android.os.Build.VERSION.SDK_INT < 31 ||
+                checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                service?.connectForUpdates()
         }
         override fun onServiceDisconnected(name: ComponentName?) { service = null }
     }
@@ -133,7 +136,8 @@ class UpdatesActivity : Activity() {
                 else -> null
             }
             val current = when {
-                info == null -> "Not connected, or needs one update from the PC first."
+                info == null && service?.connectedSides()?.contains(side) != true -> "Not connected. Switch the boot on and keep it close."
+                info == null -> "Connected. It needs one update from the PC before the phone can update it."
                 image != null && image.buildNumber == info.buildNumber -> "${info.build}. Up to date."
                 else -> info.build
             }

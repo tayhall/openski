@@ -109,17 +109,18 @@ void handleControl(const Write& write) {
       const recorder::Status state = recorder::status();
       const battery::Reading cell = battery::reading();
       blocksSinceAck = 0;
+      session.touch(millis());
       ack(reply, session.begin(control.size, control.sig, control.sigLen, state.recording, state.hasSession,
                                cell.volts, cell.valid, control.version, trial::minimumBuild(), trial::onTrial()));
       break;
     }
     case update::kEnd: {
+      // Marked before the slot switches: losing power in between must still leave the new image on trial.
+      trial::markInstalledByBle();
       const update::Result result = session.end();
       ack(reply, result);
-      if (result == update::Result::kOk) {
-        trial::markInstalledByBle();
-        restartAtMs = millis() + kRestartDelayMs;
-      }
+      if (result == update::Result::kOk) restartAtMs = millis() + kRestartDelayMs;
+      else trial::clearBleFlag();
       break;
     }
     case update::kAbort:
@@ -137,6 +138,7 @@ void handleData(const Write& write) {
   if (write.length <= update::kDataHeaderSize) return;
   const uint32_t offset = update::readU32(write.bytes);
   const size_t length = write.length - update::kDataHeaderSize;
+  session.touch(millis());
   const update::Result result = session.data(offset, write.bytes + update::kDataHeaderSize, length);
   if (result != update::Result::kOk) {
     blocksSinceAck = 0;
@@ -175,6 +177,10 @@ void tick() {
   while (xQueueReceive(queue, &write, 0) == pdTRUE) {
     if (write.data) handleData(write);
     else handleControl(write);
+  }
+  if (session.expired(millis(), 60000)) {
+    Serial.println("Firmware transfer abandoned: nothing received for a minute");
+    session.abort();
   }
 }
 

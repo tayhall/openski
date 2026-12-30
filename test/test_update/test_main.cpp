@@ -168,6 +168,16 @@ void no_new_transfer_while_on_trial() {
   TEST_ASSERT_EQUAL_INT(0, sink.begins);
 }
 
+void a_silent_transfer_expires() {
+  FakeSink sink;
+  UpdateSession s(sink);
+  TEST_ASSERT_FALSE(s.expired(999999, 60000));  // nothing running
+  start(s);
+  s.touch(1000);
+  TEST_ASSERT_FALSE(s.expired(60999, 60000));
+  TEST_ASSERT_TRUE(s.expired(61000, 60000));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(absent_phone_reverts_after_limit);
@@ -182,5 +192,6 @@ int main(int, char**) {
   RUN_TEST(older_build_is_refused);
   RUN_TEST(trial_only_for_a_bluetooth_install);
   RUN_TEST(no_new_transfer_while_on_trial);
+  RUN_TEST(a_silent_transfer_expires);
   return UNITY_END();
 }

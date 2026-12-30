@@ -19,6 +19,7 @@
 #include "RecorderService.h"
 #include "SleepService.h"
 #include "UnitIdentity.h"
+#include "TrialService.h"
 #include "UpdateService.h"
 
 namespace openski::bluetooth {
@@ -479,7 +480,8 @@ void processRecorderCommand(const ControlRequest& request) {
     case RecorderCommand::kStart:
       if (request.length != 1) {
         notifyRecorderResponse(opcode, RecorderResult::kInvalidCommand);
-      } else if (!updater::active() && recorder::start()) {
+      // A boot on trial may restart at any moment, which would cut a recording off.
+      } else if (!updater::active() && !trial::onTrial() && recorder::start()) {
         downloadActive = false;
         notifyRecorderResponse(opcode, RecorderResult::kOk);
       } else {

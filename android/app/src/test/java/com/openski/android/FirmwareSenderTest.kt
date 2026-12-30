@@ -97,5 +97,30 @@ class FirmwareSenderTest {
         assertArrayEquals(UpdateProtocol.confirm(), control.single())
     }
 
+    @Test fun aDropAfterEndWaitsToSeeWhatTheBootRuns() {
+        begun(); sender.onAck(UpdateAck(0x90, 0, 1000))   // end sent, its acknowledgement never arrives
+        sender.onDisconnected()
+        assertEquals(SendState.REBOOTING, sender.state)
+    }
+
+    @Test fun anAlreadyAcceptedNewBuildIsDone() {
+        rebooting(); sender.onBootInfo(info(42, true))
+        sender.onBootInfo(info(42, false))   // the confirmation's acknowledgement was lost
+        assertEquals(SendState.DONE, sender.state)
+    }
+
+    @Test fun aLateSightOfTheNewBuildClearsTheError() {
+        rebooting(); sender.fail("The boot has not come back.")
+        sender.onBootInfo(info(42, false))
+        assertEquals(SendState.DONE, sender.state)
+        assertNull(sender.error)
+    }
+
+    @Test fun givingUpTellsTheBootToStop() {
+        begun(); control.clear()
+        repeat(6) { sender.onIdle() }
+        assertArrayEquals(UpdateProtocol.abort(), control.last())
+    }
+
     private fun rebooting() { begun(); sender.onAck(UpdateAck(0x90, 0, 1000)); sender.onAck(UpdateAck(0x82, 0, 1000)) }
 }

@@ -17,7 +17,8 @@ class BootUpdater(
     private val restartingSince = mutableMapOf<String, Long>()
     private var wasBusy = false
 
-    val busy get() = senders.values.any { it.state != SendState.DONE && it.state != SendState.FAILED }
+    /** A transfer or restart is under way, or a boot is still on trial. */
+    val busy get() = senders.values.any { it.state != SendState.DONE && it.state != SendState.FAILED } || infos.values.any { it.onTrial }
     fun info(side: String) = infos[side]
     fun sender(side: String) = senders[side]
 
@@ -33,12 +34,11 @@ class BootUpdater(
         link.holdHighPriority(true)
         sender.start()
         changed()
-        handler.removeCallbacks(tick)
-        handler.postDelayed(tick, TICK_MS)
     }
 
     fun onReady(side: String) {
         streaming.remove(side)
+        infos.remove(side)
         client(side)?.readUpdateInfo()
     }
 
@@ -57,6 +57,7 @@ class BootUpdater(
             heard[side] = SystemClock.elapsedRealtime()
             if (ack.result == UpdateProtocol.GAP) client(side)?.dropQueuedUpdateData()
             senders[side]?.onAck(ack)
+            if (ack.opcode == UpdateProtocol.ACK_CONFIRM) client(side)?.readUpdateInfo()
             changed()
             return
         }
@@ -67,11 +68,13 @@ class BootUpdater(
     /** A boot is only confirmed once it is both back and reading its sensor. */
     private fun deliver(side: String) {
         val info = infos[side] ?: return
-        if (side !in streaming) return
-        val sender = senders[side]
-        if (sender?.state == SendState.REBOOTING) sender.onBootInfo(info)
-        // The app was restarted part way: what is on trial and streaming is still accepted.
-        else if (info.onTrial && (sender == null || sender.state == SendState.FAILED)) client(side)?.writeUpdateControl(UpdateProtocol.confirm())
+        if (side in streaming) {
+            val sender = senders[side]
+            sender?.onBootInfo(info)
+            // Whatever this app remembers, a boot on trial that is streaming gets confirmed. A refusal (it has not
+            // run long enough) is retried each time the details are read again.
+            if (info.onTrial && sender?.state != SendState.CONFIRMING) client(side)?.writeUpdateControl(UpdateProtocol.confirm())
+        }
         changed()
     }
 
@@ -82,11 +85,13 @@ class BootUpdater(
                 if (sender.state == SendState.SENDING) {
                     if (now - (heard[side] ?: now) >= TICK_MS) sender.onIdle()
                 } else if (sender.state == SendState.REBOOTING || sender.state == SendState.CONFIRMING) {
-                    sender.onIdle()   // repeats a confirmation the boot was not ready for
                     if (now - restartingSince.getOrPut(side) { now } >= RESTART_LIMIT_MS)
-                        sender.fail("The boot did not come back. Switch it off and on.")
+                        sender.fail("The boot has not come back yet. Leave it switched on: it returns to the old version by itself.")
                 }
             }
+            // Details are read again while a boot is restarting or on trial.
+            (senders.filterValues { it.state == SendState.REBOOTING || it.state == SendState.CONFIRMING }.keys +
+                infos.filterValues { it.onTrial }.keys).forEach { client(it)?.readUpdateInfo() }
             changed()
             if (busy) handler.postDelayed(this, TICK_MS)
         }
@@ -95,6 +100,8 @@ class BootUpdater(
     private fun changed() {
         if (busy == wasBusy) return
         wasBusy = busy
+        handler.removeCallbacks(tick)
+        if (busy) handler.postDelayed(tick, TICK_MS)
         onBusy(busy)
     }
 

@@ -25,6 +25,7 @@ class FirmwareSender(
     private var acked = 0
     private var rewinds = 0
     private var idles = 0
+    private var endSent = false
 
     fun start() {
         state = SendState.SENDING
@@ -50,7 +51,12 @@ class FirmwareSender(
         else if (ack.result == UpdateProtocol.GAP && ++rewinds >= 20) return fail("Bluetooth kept losing data. Move the phone closer and try again.")
         acked = ack.received.coerceIn(0, image.size)
         progress = (acked.toLong() * 100 / image.size).toInt()
-        if (acked >= image.size) transport.control(UpdateProtocol.end()) else window()
+        if (acked >= image.size) end() else window()
+    }
+
+    private fun end() {
+        endSent = true
+        transport.control(UpdateProtocol.end())
     }
 
     /** Called every few seconds with nothing heard: resend, and give up after six silences in a row. */
@@ -58,26 +64,34 @@ class FirmwareSender(
         if (state == SendState.CONFIRMING) return transport.control(UpdateProtocol.confirm())
         if (state != SendState.SENDING) return
         if (++idles >= 6) return fail("The boot stopped answering. It keeps its old version.")
-        if (acked >= image.size) transport.control(UpdateProtocol.end()) else window()
+        if (acked >= image.size) end() else window()
     }
 
-    /** Boot details read after it restarted and streamed a live sample. */
+    /** Boot details read while it is streaming, after a restart. What the boot says it runs outranks what
+     *  this side concluded, so a late sight of the new build also clears an earlier failure. */
     fun onBootInfo(info: BootInfo) {
-        if (state != SendState.REBOOTING) return
-        when {
-            info.buildNumber != buildNumber -> fail("The boot went back to the previous version.")
-            info.onTrial -> { state = SendState.CONFIRMING; transport.control(UpdateProtocol.confirm()) }
-            else -> state = SendState.DONE
+        val restarted = state == SendState.REBOOTING || state == SendState.CONFIRMING
+        if (!restarted && state != SendState.FAILED) return
+        if (info.buildNumber != buildNumber) {
+            if (restarted) fail("The boot went back to the previous version.")
+            return
         }
+        error = null
+        if (info.onTrial) { state = SendState.CONFIRMING; transport.control(UpdateProtocol.confirm()) }
+        else state = SendState.DONE
     }
 
-    /** A drop ends a transfer (the boot abandons it too); while restarting it is expected. */
+    /** A drop ends a transfer (the boot abandons it too). Once `end` has gone the boot may be restarting, so
+     *  only what it says after reconnecting can tell. */
     fun onDisconnected() {
-        if (state == SendState.SENDING) fail("Bluetooth dropped. The boot keeps its old version. Try again.")
+        if (state == SendState.SENDING && endSent) state = SendState.REBOOTING
+        else if (state == SendState.SENDING) fail("Bluetooth dropped. The boot keeps its old version. Try again.")
         else if (state == SendState.CONFIRMING) state = SendState.REBOOTING   // confirm again after reconnecting
     }
 
     fun fail(message: String) {
+        // With the link up the boot would otherwise stay in update mode, refusing to record.
+        if (state == SendState.SENDING) transport.control(UpdateProtocol.abort())
         state = SendState.FAILED
         error = message
     }

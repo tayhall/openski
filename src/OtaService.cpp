@@ -5,6 +5,7 @@
 
 #include "AppConfig.h"
 #include "SecretStore.h"
+#include "TrialService.h"
 #include "UnitIdentity.h"
 #include "WifiService.h"
 
@@ -28,7 +29,10 @@ void tick() {
     ArduinoOTA.setHostname(identity::hostname());
     ArduinoOTA.setPassword(secrets::otaPassword());
     ArduinoOTA.onStart([]() { Serial.println("OTA update started"); });
-    ArduinoOTA.onEnd([]() { Serial.println("OTA update finished"); });
+    ArduinoOTA.onEnd([]() {
+      trial::clearBleFlag();  // a PC upload is never on trial, even one made during a Bluetooth trial
+      Serial.println("OTA update finished");
+    });
     ArduinoOTA.onError([](ota_error_t error) {
       Serial.printf("OTA error: %u\n", static_cast<unsigned>(error));
     });
