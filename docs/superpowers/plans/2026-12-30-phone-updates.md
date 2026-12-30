@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Released binaries contain no Wi-Fi or OTA password; CI never creates `include/wifi_config.h`.
-- Signature: ECDSA P-256, DER (at most 72 bytes), over SHA-256 of `target` + one zero byte + image.
+- Signature: ECDSA P-256, DER (at most 72 bytes), over SHA-256 of `target` + one zero byte + build number (u32 LE) + image. A build number below the confirmed one is refused (`kOldBuild=9`); CI passes the workflow run number as `OPENSKI_BUILD_NUMBER`, PC builds are 0.
 - Update refused while recording, while unsent data is held, or with a valid cell reading below 3.6 V.
 - A BLE-installed image not confirmed within 5 minutes rolls back. PC (USB, ArduinoOTA) installs are never on trial.
 - On-snow mode, not recording, no phone for 5 minutes: back to diagnostics.
@@ -61,11 +61,11 @@
 - `enum class Result : uint8_t {kOk=0, kRecording=1, kDataHeld=2, kLowBattery=3, kBadSize=4, kBadOffset=5, kBadSignature=6, kFlashError=7, kInvalid=8}`
 - `struct Sink { virtual bool begin(uint32_t size)=0; virtual bool write(const uint8_t*, size_t)=0; virtual bool verify(const uint8_t* sig, size_t len)=0; virtual bool commit()=0; virtual void abort()=0; };`
 - `class UpdateSession { explicit UpdateSession(Sink&); Result begin(uint32_t size, const uint8_t* sig, size_t sigLen, bool recording, bool dataHeld, float cellVolts, bool cellValid); Result data(uint32_t offset, const uint8_t*, size_t); Result end(); void abort(); uint32_t received() const; bool active() const; };`
-- Control writes, little endian: `01 size:u32 sigLen:u8 sig`, `02` end, `03` abort, `04` confirm. Data write: `offset:u32 bytes`. Notify: `[opcode|0x80 (data ack: 0x90), result:u8, received:u32]`.
+- Control writes, little endian: `01 size:u32 build:u32 sigLen:u8 sig`, `02` end, `03` abort, `04` confirm. Data write: `offset:u32 bytes`. Notify: `[opcode|0x80 (data ack: 0x90), result:u8, received:u32]`.
 
 - [ ] Tests with a fake sink: refusals in the order recording, data held, low battery (3.59 refused, 3.60 and an invalid reading accepted); size 0 or above 0x200000 is `kBadSize`; signature length 0 or above 72 is `kInvalid`; a gap returns `kBadOffset` with `received()` unchanged; a repeated block is ignored as `kOk`; bytes past size are `kBadSize`; `end()` early is `kBadSize`; failed `verify` returns `kBadSignature`, calls `abort`, never `commit`; `begin` after `abort` starts at 0.
 - [ ] Run, FAIL; implement; run, PASS.
-- [ ] `tools/sign_firmware.sh <target> <image> <key.pem> <out.sig>`: pipes `target\0` + image into `openssl dgst -sha256 -sign`. Check: sign with a throwaway key, `openssl dgst -sha256 -verify` says `Verified OK`, and fails with the other target name. Commit.
+- [ ] `tools/sign_firmware.sh <target> <build> <image> <key.pem> <out.sig>`: pipes `target\0` + image into `openssl dgst -sha256 -sign`. Check: sign with a throwaway key, `openssl dgst -sha256 -verify` says `Verified OK`, and fails with the other target name. Commit.
 
 ### Task 3: Passwords in board storage
 
@@ -86,6 +86,7 @@
 - [ ] Test: `(true,false)→kMarkValid`, `(true,true)→kHoldTrial`, `(false,true)→kClearFlag`, `(false,false)→kNone`. Run, FAIL; implement; PASS.
 - [ ] Define `extern "C" bool verifyRollbackLater() { return true; }` (without `extern "C"` it is silently ignored). On trial, `tick()` calls `esp_ota_mark_app_invalid_rollback_and_reboot()` at 300000 ms; `confirm()` marks valid and clears the flag.
 - [ ] `sleep::request()` and auto sleep are refused while on trial (a sleep wake is a reset, which would roll back).
+- [ ] On confirm, store the build number as the minimum (NVS `minbuild`); the minimum in force is the larger of it and the running build.
 - [ ] `xiao-boot` builds. Commit.
 
 ### Task 5: Boot side Bluetooth update
@@ -115,7 +116,7 @@
 
 **Files:** Create `ReleaseClient.kt`, `UpdatesActivity.kt`, `ReleaseClientTest.kt`; modify `AndroidManifest.xml`, `HomeActivity.kt` (Boots tab), `docs/android-acceptance.md`.
 
-**Produces:** manifest JSON `{"build":"<short sha> <date>","apk":{"file","sha256"},"firmware":[{"target","file","size","sha256","signature":"<base64>"}]}`; `ReleaseClient.latest(): Release?`, `download(release)`, `stored(): Release?`.
+**Produces:** manifest JSON `{"build":"<short sha> <date>","apk":{"file","sha256"},"firmware":[{"target","file","size","sha256","build_number":0,"signature":"<base64>"}]}`; `ReleaseClient.latest(): Release?`, `download(release)`, `stored(): Release?`.
 
 - [ ] Tests with a fake fetcher: newest release with a `manifest.json` wins (prereleases included); a SHA-256 mismatch is discarded; a failed fetch leaves the stored release usable.
 - [ ] Implement, FAIL then PASS. Files go to `filesDir/release/`, replaced only once complete and verified.

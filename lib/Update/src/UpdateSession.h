@@ -15,6 +15,7 @@ enum class Result : uint8_t {
   kBadSignature = 6,
   kFlashError = 7,
   kInvalid = 8,
+  kOldBuild = 9,
 };
 
 constexpr uint32_t kMaxImageBytes = 0x200000;  // one app slot
@@ -23,7 +24,7 @@ constexpr float kMinUpdateVolts = 3.6f;
 
 // Where the image goes: flash on the board, memory in the host test.
 struct Sink {
-  virtual bool begin(uint32_t size) = 0;
+  virtual bool begin(uint32_t size, uint32_t version) = 0;  // version is part of what is signed
   virtual bool write(const uint8_t* data, size_t length) = 0;
   virtual bool verify(const uint8_t* signature, size_t length) = 0;  // over everything written
   virtual bool commit() = 0;                                          // boot the new image next
@@ -40,14 +41,16 @@ class UpdateSession {
   explicit UpdateSession(Sink& sink) : sink_(sink) {}
 
   Result begin(uint32_t size, const uint8_t* signature, size_t signatureLength, bool recording, bool dataHeld,
-               float cellVolts, bool cellValid) {
+               float cellVolts, bool cellValid, uint32_t version = 0, uint32_t minVersion = 0) {
     if (recording) return Result::kRecording;
     if (dataHeld) return Result::kDataHeld;
     if (cellValid && cellVolts < kMinUpdateVolts) return Result::kLowBattery;
     if (signatureLength == 0 || signatureLength > kMaxSignatureBytes) return Result::kInvalid;
     if (size == 0 || size > kMaxImageBytes) return Result::kBadSize;
+    // Releases are public and stay validly signed, so without this anyone in range could put an old one back.
+    if (version < minVersion) return Result::kOldBuild;
     abort();
-    if (!sink_.begin(size)) return Result::kFlashError;
+    if (!sink_.begin(size, version)) return Result::kFlashError;
     for (size_t i = 0; i < signatureLength; ++i) signature_[i] = signature[i];
     signatureLength_ = signatureLength;
     size_ = size;

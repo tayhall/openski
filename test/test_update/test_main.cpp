@@ -44,7 +44,8 @@ struct FakeSink : Sink {
   bool signatureOk = true, writeOk = true;
   int begins = 0, commits = 0, aborts = 0;
   std::vector<uint8_t> bytes;
-  bool begin(uint32_t) override { ++begins; bytes.clear(); return true; }
+  uint32_t version = 0;
+  bool begin(uint32_t, uint32_t v) override { version = v; ++begins; bytes.clear(); return true; }
   bool write(const uint8_t* d, size_t n) override { bytes.insert(bytes.end(), d, d + n); return writeOk; }
   bool verify(const uint8_t*, size_t) override { return signatureOk; }
   bool commit() override { ++commits; return true; }
@@ -121,10 +122,11 @@ void write_failure_aborts() {
 }
 
 void frames_are_parsed_and_encoded() {
-  const uint8_t beginFrame[] = {0x01, 0x10, 0x20, 0x00, 0x00, 2, 0xAA, 0xBB};
+  const uint8_t beginFrame[] = {0x01, 0x10, 0x20, 0x00, 0x00, 0x2A, 0x01, 0x00, 0x00, 2, 0xAA, 0xBB};
   Control c;
   TEST_ASSERT_TRUE(parseControl(beginFrame, sizeof(beginFrame), c));
   TEST_ASSERT_EQUAL_UINT32(0x2010, c.size);
+  TEST_ASSERT_EQUAL_UINT32(298, c.version);
   TEST_ASSERT_EQUAL_size_t(2, c.sigLen);
   TEST_ASSERT_EQUAL_UINT8(0xBB, c.sig[1]);
   TEST_ASSERT_FALSE(parseControl(beginFrame, sizeof(beginFrame) - 1, c));  // truncated signature
@@ -138,6 +140,16 @@ void frames_are_parsed_and_encoded() {
   TEST_ASSERT_EQUAL_UINT8_ARRAY(want, ack, 6);
 }
 
+void older_build_is_refused() {
+  FakeSink sink;
+  UpdateSession s(sink);
+  EXPECT_RESULT(kOldBuild, s.begin(8, kSig, 70, false, false, 4.0f, true, 41, 42));
+  TEST_ASSERT_EQUAL_INT(0, sink.begins);
+  EXPECT_RESULT(kOk, s.begin(8, kSig, 70, false, false, 4.0f, true, 42, 42));  // reinstall
+  EXPECT_RESULT(kOk, s.begin(8, kSig, 70, false, false, 4.0f, true, 43, 42));
+  TEST_ASSERT_EQUAL_UINT32(43, sink.version);  // the sink hashes the number that was signed
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(absent_phone_reverts_after_limit);
@@ -149,5 +161,6 @@ int main(int, char**) {
   RUN_TEST(end_checks_size_and_signature);
   RUN_TEST(write_failure_aborts);
   RUN_TEST(frames_are_parsed_and_encoded);
+  RUN_TEST(older_build_is_refused);
   return UNITY_END();
 }

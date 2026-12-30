@@ -45,6 +45,8 @@ app itself is downloaded through the browser and installed with Android's instal
   firmware. The signature also covers the hardware name, so an image for other hardware is refused. ECDSA P-256: the private key is a repository secret, the public key is built into the firmware.
 - **Rollback.** Applies to Bluetooth installs only; PC uploads are accepted as before. The new firmware stays on trial until the app reconnects, sees a live sensor and confirms it.
   Without that confirmation within 5 minutes it restarts into the old one (override `verifyRollbackLater`).
+- **No going back to an older build over Bluetooth.** The build number is part of what is signed, and the boot
+  refuses a lower one than it has confirmed. To undo a change, revert it and release again; USB can install anything.
 - Refused while recording, while unsent data is held, or with the battery below 3.6 V.
 - Time: expect a few minutes per boot. Unmeasured.
 

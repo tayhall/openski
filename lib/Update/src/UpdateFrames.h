@@ -19,6 +19,7 @@ constexpr size_t kDataHeaderSize = 4;  // offset:u32 before the bytes of a data 
 struct Control {
   uint8_t opcode = 0;
   uint32_t size = 0;
+  uint32_t version = 0;          // build number, signed with the image
   const uint8_t* sig = nullptr;  // points into the parsed frame
   size_t sigLen = 0;
 };
@@ -33,11 +34,12 @@ inline bool parseControl(const uint8_t* frame, size_t length, Control& out) {
   out = Control{};
   out.opcode = frame[0];
   if (out.opcode == kEnd || out.opcode == kAbort || out.opcode == kConfirm) return length == 1;
-  if (out.opcode != kBegin || length < 6) return false;
+  if (out.opcode != kBegin || length < 10) return false;
   out.size = readU32(frame + 1);
-  out.sigLen = frame[5];
-  out.sig = frame + 6;
-  return length == 6 + out.sigLen;
+  out.version = readU32(frame + 5);
+  out.sigLen = frame[9];
+  out.sig = frame + 10;
+  return length == 10 + out.sigLen;
 }
 
 inline void encodeAck(uint8_t opcode, Result result, uint32_t received, uint8_t* out) {
