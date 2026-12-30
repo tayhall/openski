@@ -1,0 +1,101 @@
+package com.openski.android
+
+interface UpdateTransport {
+    fun control(bytes: ByteArray)
+    fun data(bytes: ByteArray)
+}
+
+enum class SendState { IDLE, SENDING, REBOOTING, CONFIRMING, DONE, FAILED }
+
+/** One firmware transfer to one boot: a window of blocks, then wait for the boot's acknowledgement. Driven
+ *  entirely by events, so it can be tested without Bluetooth. */
+class FirmwareSender(
+    private val image: ByteArray,
+    private val signature: ByteArray,
+    private val buildNumber: Long,
+    private val blockSize: Int,
+    private val transport: UpdateTransport,
+) {
+    var state = SendState.IDLE
+        private set
+    var error: String? = null
+        private set
+    var progress = 0
+        private set
+    private var acked = 0
+    private var rewinds = 0
+    private var idles = 0
+
+    fun start() {
+        state = SendState.SENDING
+        transport.control(UpdateProtocol.begin(image.size, buildNumber, signature))
+    }
+
+    fun onAck(ack: UpdateAck) {
+        idles = 0
+        when {
+            state == SendState.SENDING && ack.opcode == UpdateProtocol.ACK_BEGIN ->
+                if (ack.result == 0) window() else fail(reason(ack.result))
+            state == SendState.SENDING && ack.opcode == UpdateProtocol.ACK_DATA -> data(ack)
+            state == SendState.SENDING && ack.opcode == UpdateProtocol.ACK_END ->
+                if (ack.result == 0) state = SendState.REBOOTING else fail(reason(ack.result))
+            state == SendState.CONFIRMING && ack.opcode == UpdateProtocol.ACK_CONFIRM ->
+                if (ack.result == 0) state = SendState.DONE else fail("The boot did not accept the confirmation.")
+        }
+    }
+
+    private fun data(ack: UpdateAck) {
+        if (ack.result != 0 && ack.result != UpdateProtocol.GAP) return fail(reason(ack.result))
+        if (ack.received > acked) rewinds = 0
+        else if (ack.result == UpdateProtocol.GAP && ++rewinds >= 20) return fail("Bluetooth kept losing data. Move the phone closer and try again.")
+        acked = ack.received.coerceIn(0, image.size)
+        progress = (acked.toLong() * 100 / image.size).toInt()
+        if (acked >= image.size) transport.control(UpdateProtocol.end()) else window()
+    }
+
+    /** Called every few seconds with nothing heard: resend, and give up after six silences in a row. */
+    fun onIdle() {
+        if (state != SendState.SENDING) return
+        if (++idles >= 6) return fail("The boot stopped answering. It keeps its old version.")
+        if (acked >= image.size) transport.control(UpdateProtocol.end()) else window()
+    }
+
+    /** Boot details read after it restarted and streamed a live sample. */
+    fun onBootInfo(info: BootInfo) {
+        if (state != SendState.REBOOTING) return
+        when {
+            info.buildNumber != buildNumber -> fail("The boot went back to the previous version.")
+            info.onTrial -> { state = SendState.CONFIRMING; transport.control(UpdateProtocol.confirm()) }
+            else -> state = SendState.DONE
+        }
+    }
+
+    fun fail(message: String) {
+        state = SendState.FAILED
+        error = message
+    }
+
+    private fun window() {
+        var offset = acked
+        var sent = 0
+        while (sent < WINDOW && offset < image.size) {
+            transport.data(UpdateProtocol.block(offset, image, blockSize))
+            offset += blockSize
+            sent++
+        }
+    }
+
+    private fun reason(code: Int) = when (code) {
+        1 -> "This boot is recording. Stop first."
+        2 -> "Recover the recording on this boot first."
+        3 -> "Charge the boot first."
+        4 -> "The download looks damaged. Download it again."
+        6 -> "This update was not signed for this boot."
+        7 -> "The boot could not write the update."
+        9 -> "The boot already has a newer version."
+        10 -> "The boot is still testing its last update. Try again in a few minutes."
+        else -> "The boot refused the update."
+    }
+
+    private companion object { const val WINDOW = 16 }
+}
