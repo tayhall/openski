@@ -194,3 +194,21 @@ This is a breaking change for live streaming in both directions, but only one pa
 
 **Retained recordings.** Download and erase any retained recording before flashing recorder-v3 firmware; a recording made by older firmware that is downloaded afterwards has its timestamps' low three bits read as quality flags. Version 3 firmware always sends marker `D1`, and the stored flash file carries no format marker.
 
+## Firmware update (update protocol version 1)
+
+Control `b1e7a100-3c31-4d59-a2c8-1e9f2f810007` (read, write, notify), data `...810008` (write without response). All numbers little endian.
+
+Read: `version:u8=1, on_trial:u8, received:u32, build_number:u32, target\0, build\0`.
+
+| Control write | Meaning |
+|---|---|
+| `01 size:u32 build_number:u32 sig_len:u8 signature` | start; signature is ECDSA P-256 (DER) over SHA-256 of `target\0` + build number (u32) + image |
+| `02` | end: check size and signature, switch app slot, restart |
+| `03` | abort |
+| `04` | confirm the firmware on trial |
+
+Data write: `offset:u32` + bytes. Notification: `opcode|0x80` (data: `0x90`), `result:u8`, `received:u32`. A data acknowledgement follows every 16 blocks, the last block, and a gap (then send again from `received`).
+
+Results: 0 ok, 1 recording, 2 unsent data held, 3 battery below 3.6 V, 4 bad size, 5 gap, 6 bad signature, 7 flash error, 8 invalid, 9 older than the accepted build.
+
+Firmware installed this way is on trial: it rolls back unless confirmed within 5 minutes, or if the board resets first. A disconnect abandons a transfer.

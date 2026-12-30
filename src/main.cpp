@@ -12,6 +12,8 @@
 #include "SecretStore.h"
 #include "SleepService.h"
 #include "TelemetryService.h"
+#include "TrialService.h"
+#include "UpdateService.h"
 #include "WifiService.h"
 
 void setup() {
@@ -20,6 +22,7 @@ void setup() {
 #endif
   openski::secrets::begin();  // before anything that reads Wi-Fi or OTA settings
   openski::diagnostics::begin();
+  openski::trial::begin();
   openski::sleep::begin();
   openski::battery::begin();  // before the radio starts, so the first reading is not under Wi-Fi load
   openski::sleep::lowBatteryCheck();  // after a low-cell deep sleep, goes back to sleep unless charged
@@ -50,6 +53,8 @@ void loop() {
   openski::telemetry::tick();
   openski::bluetooth::tick();
   openski::mode::tick();
+  openski::updater::tick();
+  openski::trial::tick();
   openski::diagnostics::tick();
   openski::battery::tick();
   openski::sleep::tick();  // blocks while asleep

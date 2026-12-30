@@ -21,6 +21,16 @@ inline constexpr char kOtaPassword[] = OPENSKI_OTA_PASSWORD;
 #endif
 inline constexpr char kHostname[] = OPENSKI_HOSTNAME;
 inline constexpr char kBuildId[] = OPENSKI_BUILD_ID;
+// What a Bluetooth update must be signed for, and this build's number (the release workflow's run number; 0 for
+// PC builds). The boot refuses a Bluetooth update with a lower number than it has accepted.
+#ifndef OPENSKI_TARGET
+#define OPENSKI_TARGET "unknown"
+#endif
+#ifndef OPENSKI_BUILD_NUMBER
+#define OPENSKI_BUILD_NUMBER 0
+#endif
+inline constexpr char kTarget[] = OPENSKI_TARGET;
+inline constexpr uint32_t kBuildNumber = OPENSKI_BUILD_NUMBER;
 inline constexpr char kBleName[] = "OpenSki-ski";
 #ifndef OPENSKI_IMU_SDA_PIN
 #define OPENSKI_IMU_SDA_PIN 21

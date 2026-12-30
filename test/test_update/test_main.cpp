@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "AbsentPhoneTimer.h"
+#include "TrialAction.h"
 #include "UpdateFrames.h"
 #include "UpdateSession.h"
 
@@ -150,6 +151,15 @@ void older_build_is_refused() {
   TEST_ASSERT_EQUAL_UINT32(43, sink.version);  // the sink hashes the number that was signed
 }
 
+void trial_only_for_a_bluetooth_install() {
+  using openski::update::TrialAction;
+  using openski::update::trialAction;
+  TEST_ASSERT_TRUE(trialAction(true, false) == TrialAction::kMarkValid);  // PC upload: accept at once
+  TEST_ASSERT_TRUE(trialAction(true, true) == TrialAction::kHoldTrial);
+  TEST_ASSERT_TRUE(trialAction(false, true) == TrialAction::kClearFlag);  // it rolled back
+  TEST_ASSERT_TRUE(trialAction(false, false) == TrialAction::kNone);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(absent_phone_reverts_after_limit);
@@ -162,5 +172,6 @@ int main(int, char**) {
   RUN_TEST(write_failure_aborts);
   RUN_TEST(frames_are_parsed_and_encoded);
   RUN_TEST(older_build_is_refused);
+  RUN_TEST(trial_only_for_a_bluetooth_install);
   return UNITY_END();
 }

@@ -19,6 +19,7 @@
 #include "RecorderService.h"
 #include "SleepService.h"
 #include "UnitIdentity.h"
+#include "UpdateService.h"
 
 namespace openski::bluetooth {
 namespace {
@@ -28,6 +29,8 @@ constexpr char kStatusUuid[] = "b1e7a100-3c31-4d59-a2c8-1e9f2f810003";
 constexpr char kRecorderControlUuid[] = "b1e7a100-3c31-4d59-a2c8-1e9f2f810004";
 constexpr char kRecorderDataUuid[] = "b1e7a100-3c31-4d59-a2c8-1e9f2f810005";
 constexpr char kMovementEventUuid[] = "b1e7a100-3c31-4d59-a2c8-1e9f2f810006";
+constexpr char kUpdateControlUuid[] = "b1e7a100-3c31-4d59-a2c8-1e9f2f810007";
+constexpr char kUpdateDataUuid[] = "b1e7a100-3c31-4d59-a2c8-1e9f2f810008";
 constexpr uint8_t kProtocolVersion = 1;  // status characteristic
 constexpr uint8_t kLiveProtocolVersion = 2;  // live frame: v1 plus quality byte at offset 19
 constexpr uint8_t kMovementEventVersion = 1;
@@ -83,6 +86,7 @@ NimBLECharacteristic* statusCharacteristic = nullptr;
 NimBLECharacteristic* recorderControlCharacteristic = nullptr;
 NimBLECharacteristic* recorderDataCharacteristic = nullptr;
 QueueHandle_t controlQueue = nullptr;
+NimBLECharacteristic* updateControlCharacteristic = nullptr;
 volatile bool clientConnected = false;
 bool advertising = false;
 bool downloadActive = false;
@@ -147,6 +151,7 @@ class ServerCallbacks final : public NimBLEServerCallbacks {
     clientConnected = false;
     advertising = false;
     downloadActive = false;
+    updater::onDisconnect();
   }
 };
 
@@ -163,6 +168,33 @@ class ControlCallbacks final : public NimBLECharacteristicCallbacks {
     xQueueSend(controlQueue, &request, 0);
   }
 };
+
+class UpdateControlCallbacks final : public NimBLECharacteristicCallbacks {
+ public:
+  void onRead(NimBLECharacteristic* characteristic) override {
+    uint8_t frame[updater::kMaxInfoBytes];
+    const size_t length = updater::info(frame, sizeof(frame));
+    characteristic->setValue(frame, length);
+  }
+  void onWrite(NimBLECharacteristic* characteristic) override {
+    const std::string value = characteristic->getValue();
+    updater::onControlWrite(reinterpret_cast<const uint8_t*>(value.data()), value.size());
+  }
+};
+
+class UpdateDataCallbacks final : public NimBLECharacteristicCallbacks {
+ public:
+  void onWrite(NimBLECharacteristic* characteristic) override {
+    const std::string value = characteristic->getValue();
+    updater::onDataWrite(reinterpret_cast<const uint8_t*>(value.data()), value.size());
+  }
+};
+
+void notifyUpdate(const uint8_t* frame, size_t length) {
+  if (updateControlCharacteristic == nullptr || server == nullptr || !clientConnected) return;
+  os_mbuf* buffer = ble_hs_mbuf_from_flat(frame, length);
+  if (buffer != nullptr) ble_gattc_notify_custom(connectionId, updateControlCharacteristic->getHandle(), buffer);
+}
 
 void updateStatus() {
   const imu::ImuMonitor& monitor = imu::monitor();
@@ -447,7 +479,7 @@ void processRecorderCommand(const ControlRequest& request) {
     case RecorderCommand::kStart:
       if (request.length != 1) {
         notifyRecorderResponse(opcode, RecorderResult::kInvalidCommand);
-      } else if (recorder::start()) {
+      } else if (!updater::active() && recorder::start()) {
         downloadActive = false;
         notifyRecorderResponse(opcode, RecorderResult::kOk);
       } else {
@@ -604,6 +636,12 @@ void begin() {
   movementCharacteristic = service->createCharacteristic(
       kMovementEventUuid, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
 
+  updateControlCharacteristic = service->createCharacteristic(
+      kUpdateControlUuid, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::NOTIFY);
+  updateControlCharacteristic->setCallbacks(new UpdateControlCallbacks());
+  service->createCharacteristic(kUpdateDataUuid, NIMBLE_PROPERTY::WRITE_NR)->setCallbacks(new UpdateDataCallbacks());
+  updater::begin(notifyUpdate);
+
   service->start();
   NimBLEAdvertising* bleAdvertising = NimBLEDevice::getAdvertising();
   bleAdvertising->addServiceUUID(kServiceUuid);
@@ -627,6 +665,7 @@ void stop() {
   advertising = true;  // keeps tick() from restarting advertising on the way out
   NimBLEDevice::deinit(true);
   server = nullptr;
+  updateControlCharacteristic = nullptr;
   liveCharacteristic = nullptr;
   movementCharacteristic = nullptr;
   statusCharacteristic = nullptr;

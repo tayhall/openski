@@ -13,6 +13,8 @@
 #include "ImuService.h"
 #include "RecorderService.h"
 #include "StillnessTimer.h"
+#include "TrialService.h"
+#include "UpdateService.h"
 #include "WakeDetector.h"
 #include "WifiService.h"
 
@@ -152,7 +154,8 @@ uint32_t stillnessSamples = 0;
 // download restarts the period, so sleep never starts straight after one ends.
 void autoSleepTick() {
   const uint32_t now = millis();
-  if (requested || recorder::status().recording || bluetooth::downloading()) {
+  if (requested || recorder::status().recording || bluetooth::downloading() || trial::onTrial() ||
+      updater::active()) {
     stillness.restart(now);
     return;
   }
@@ -177,6 +180,7 @@ Result request() {
   if (requested) return Result::kAlready;
   if (recorder::status().recording) return Result::kRecording;
   if (bluetooth::downloading()) return Result::kRecording;  // a flash download is under way: not now
+  if (trial::onTrial() || updater::active()) return Result::kRecording;  // a wake is a reset: it would roll back
   if (!imu::monitor().stats().ready) return Result::kNoSensor;  // nothing could wake it
   requested = true;
   requestedAtMs = millis();
