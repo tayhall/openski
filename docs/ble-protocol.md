@@ -209,6 +209,6 @@ Read: `version:u8=1, on_trial:u8, received:u32, build_number:u32, target\0, buil
 
 Data write: `offset:u32` + bytes. Notification: `opcode|0x80` (data: `0x90`), `result:u8`, `received:u32`. A data acknowledgement follows every 16 blocks, the last block, and a gap (then send again from `received`).
 
-Results: 0 ok, 1 recording, 2 unsent data held, 3 battery below 3.6 V, 4 bad size, 5 gap, 6 bad signature, 7 flash error, 8 invalid, 9 older than the accepted build.
+Results: 0 ok, 1 recording, 2 unsent data held, 3 battery below 3.6 V, 4 bad size, 5 gap, 6 bad signature, 7 flash error, 8 invalid, 9 older than the accepted build, 10 the last update is still on trial. Confirm is refused unless the sensor is reading.
 
 Firmware installed this way is on trial: it rolls back unless confirmed within 5 minutes, or if the board resets first. A disconnect abandons a transfer.

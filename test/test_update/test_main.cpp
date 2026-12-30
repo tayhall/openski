@@ -160,6 +160,14 @@ void trial_only_for_a_bluetooth_install() {
   TEST_ASSERT_TRUE(trialAction(false, false) == TrialAction::kNone);
 }
 
+void no_new_transfer_while_on_trial() {
+  FakeSink sink;
+  UpdateSession s(sink);
+  // Writing the spare slot now would destroy the version the boot rolls back to.
+  EXPECT_RESULT(kOnTrial, s.begin(8, kSig, 70, false, false, 4.0f, true, 1, 0, true));
+  TEST_ASSERT_EQUAL_INT(0, sink.begins);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(absent_phone_reverts_after_limit);
@@ -173,5 +181,6 @@ int main(int, char**) {
   RUN_TEST(frames_are_parsed_and_encoded);
   RUN_TEST(older_build_is_refused);
   RUN_TEST(trial_only_for_a_bluetooth_install);
+  RUN_TEST(no_new_transfer_while_on_trial);
   return UNITY_END();
 }

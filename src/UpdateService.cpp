@@ -11,6 +11,7 @@
 
 #include "AppConfig.h"
 #include "BatteryService.h"
+#include "ImuService.h"
 #include "RecorderService.h"
 #include "TrialService.h"
 #include "UpdateFrames.h"
@@ -101,7 +102,7 @@ void handleControl(const Write& write) {
       const battery::Reading cell = battery::reading();
       blocksSinceAck = 0;
       ack(reply, session.begin(control.size, control.sig, control.sigLen, state.recording, state.hasSession,
-                               cell.volts, cell.valid, control.version, trial::minimumBuild()));
+                               cell.volts, cell.valid, control.version, trial::minimumBuild(), trial::onTrial()));
       break;
     }
     case update::kEnd: {
@@ -118,7 +119,8 @@ void handleControl(const Write& write) {
       ack(reply, update::Result::kOk);
       break;
     case update::kConfirm:
-      ack(reply, trial::confirm() ? update::Result::kOk : update::Result::kInvalid);
+      // Not on the sender's word alone: firmware that cannot read its sensor is never accepted.
+      ack(reply, imu::monitor().stats().ready && trial::confirm() ? update::Result::kOk : update::Result::kInvalid);
       break;
   }
 }

@@ -16,6 +16,7 @@ enum class Result : uint8_t {
   kFlashError = 7,
   kInvalid = 8,
   kOldBuild = 9,
+  kOnTrial = 10,
 };
 
 constexpr uint32_t kMaxImageBytes = 0x200000;  // one app slot
@@ -41,7 +42,9 @@ class UpdateSession {
   explicit UpdateSession(Sink& sink) : sink_(sink) {}
 
   Result begin(uint32_t size, const uint8_t* signature, size_t signatureLength, bool recording, bool dataHeld,
-               float cellVolts, bool cellValid, uint32_t version = 0, uint32_t minVersion = 0) {
+               float cellVolts, bool cellValid, uint32_t version = 0, uint32_t minVersion = 0, bool onTrial = false) {
+    // The spare slot holds the version to roll back to until this one is confirmed.
+    if (onTrial) return Result::kOnTrial;
     if (recording) return Result::kRecording;
     if (dataHeld) return Result::kDataHeld;
     if (cellValid && cellVolts < kMinUpdateVolts) return Result::kLowBattery;

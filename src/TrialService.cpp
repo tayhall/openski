@@ -21,6 +21,15 @@ void setFlag(bool on) {
   store.putBool("ble_trial", on);
   store.end();
 }
+
+// Records the running build as the oldest one Bluetooth may install, so a later flash over USB with a lower
+// number (PC builds are 0) does not let old releases back in.
+void raiseFloor() {
+  Preferences store;
+  if (!store.begin("openski", false)) return;
+  if (config::kBuildNumber > store.getUInt("minbuild", 0)) store.putUInt("minbuild", config::kBuildNumber);
+  store.end();
+}
 }  // namespace
 
 void begin() {
@@ -42,6 +51,7 @@ void begin() {
     case update::TrialAction::kClearFlag: setFlag(false); break;
     case update::TrialAction::kNone: break;
   }
+  if (!trialRunning) raiseFloor();  // this build is accepted
 }
 
 void tick() {
@@ -57,12 +67,8 @@ bool onTrial() { return trialRunning; }
 bool confirm() {
   if (!trialRunning || esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) return false;
   trialRunning = false;
-  Preferences store;
-  if (store.begin("openski", false)) {
-    store.putBool("ble_trial", false);
-    store.putUInt("minbuild", config::kBuildNumber);
-    store.end();
-  }
+  setFlag(false);
+  raiseFloor();
   Serial.println("New firmware confirmed");
   return true;
 }
