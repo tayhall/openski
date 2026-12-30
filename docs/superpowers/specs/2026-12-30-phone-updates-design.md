@@ -1,6 +1,6 @@
 # Updating the app and boots from a phone
 
-Status: **proposed**, awaiting approval.
+Status: **approved** 30 December 2026.
 
 ## Why
 On a ski trip there is no PC. A fix made from a phone (a Claude cloud session on this repository) has to reach
@@ -24,7 +24,8 @@ Not goals: an app store release, updates without the user asking, any server of 
 ## Design
 
 ### Build and release
-- A workflow runs on pushes to `main` and on demand for any branch (startable from a phone).
+- A workflow runs on pushes to `main`, `feat/**` and `claude/**` (so a push from a phone session builds), and
+  on demand once it is on `main`.
 - It runs the unit tests and host tests, then builds the debug APK, `xiao-left-mag` and `xiao-right`.
 - It publishes a release holding the three files and `manifest.json` (target, build id, size, SHA-256, signature).
   A build whose tests fail publishes nothing.
@@ -41,8 +42,8 @@ app itself is downloaded through the browser and installed with Android's instal
 - The boot writes to the unused app slot (2 MB; an image is about 1.1 MB today) and switches only if the
   whole image arrived and its signature is valid.
 - **Signed images.** The boots accept Bluetooth connections from anyone, so without this a stranger could load
-  firmware. ECDSA P-256: the private key is a repository secret, the public key is built into the firmware.
-- **Rollback.** The new firmware stays on trial until the app reconnects, sees a live sensor and confirms it.
+  firmware. The signature also covers the target name, so a left image cannot go on the right boot. ECDSA P-256: the private key is a repository secret, the public key is built into the firmware.
+- **Rollback.** Applies to Bluetooth installs only; PC uploads are accepted as before. The new firmware stays on trial until the app reconnects, sees a live sensor and confirms it.
   Without that confirmation within 5 minutes it restarts into the old one (override `verifyRollbackLater`).
 - Refused while recording, while unsent data is held, or with the battery below 3.6 V.
 - Time: expect a few minutes per boot. Unmeasured.

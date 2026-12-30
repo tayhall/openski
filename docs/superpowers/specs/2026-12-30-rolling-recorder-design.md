@@ -1,6 +1,6 @@
 # Rolling recorder: keep recording while uploading
 
-Status: **proposed**, awaiting approval. Built after [phone updates](2026-12-30-phone-updates-design.md).
+Status: **approved** 30 December 2026. Built after [phone updates](2026-12-30-phone-updates-design.md).
 
 ## Why
 - Nothing records during an upload. At the measured 390 records a second, a 5-minute descent takes about
