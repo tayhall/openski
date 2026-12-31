@@ -266,3 +266,7 @@ Hardware: XIAO ESP32-S3 with LSM6DSOX (left boot), Pixel 9a. Uncommitted build o
 Causes: SPIFFS was reopened for every 16-record write batch and for every download chunk; the app also carried a limit of 3 failed recorder requests over into later recordings, so a download could be skipped after earlier disconnects.
 
 The longest gap between records was 27 ms. Downloads were measured with the phone next to the board; a 10-minute recording and both boots together have not been tried. The right boot has not received these changes.
+
+## 2026-12-31: first phone firmware update
+
+Board `ski-boot-1f80` (XIAO ESP32S3 + LSM6DSOX, mains powered, no cell), release build 8 (`2f8e123`) sent by the app over BLE with the phone one floor above the board. The app showed "Updated"; the board restarted and was still running 334 s later, past the 5-minute rollback limit. The app download and install over the sideloaded build also worked. Transfer time not recorded. Not tested: rollback of a bad or hanging build, a dropped link mid-transfer, a build whose code differs from what the board already ran.
