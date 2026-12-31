@@ -3,6 +3,7 @@
 
 namespace openski::bluetooth {
 void begin();
+void sampleTick();  // live notification for the newest sample; call once per sample taken
 void tick();
 bool connected();
 bool recording();

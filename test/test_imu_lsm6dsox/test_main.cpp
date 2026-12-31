@@ -1,9 +1,12 @@
 #include <unity.h>
 
 #include <string.h>
+#include <array>
+#include <deque>
 #include <vector>
 
 #include "Lsm6dsoxSensor.h"
+#include "SampleClock.h"
 
 using namespace openski::imu;
 
@@ -17,6 +20,30 @@ class FakeBus : public RegisterBus {
   bool failReads = false;
   bool ignoreWrites = false;  // writes succeed but registers do not change
   bool resetStuck = false;    // SW_RESET never self-clears
+  // FIFO model: tagged 7-byte words. With `live` set, an empty FIFO refills from the output registers, so a test
+  // can set values once and read them repeatedly.
+  std::deque<std::array<uint8_t, 7>> fifo;
+  bool live = false;
+  bool overrun = false;
+  void pushWord(uint8_t tag, int16_t x, int16_t y, int16_t z) {
+    std::array<uint8_t, 7> w{static_cast<uint8_t>(tag << 3)};
+    const int16_t v[3] = {x, y, z};
+    for (int i = 0; i < 3; ++i) {
+      w[1 + 2 * i] = static_cast<uint8_t>(v[i] & 0xFF);
+      w[2 + 2 * i] = static_cast<uint8_t>((v[i] >> 8) & 0xFF);
+    }
+    fifo.push_back(w);
+  }
+  void pushSet(int16_t gx, int16_t ax) {
+    pushWord(0x01, gx, 0, 0);
+    pushWord(0x02, ax, 0, 0);
+  }
+  int16_t word(uint8_t lowReg) const { return static_cast<int16_t>(regs[lowReg] | (regs[lowReg + 1] << 8)); }
+  void refill() {
+    if (!live || !fifo.empty()) return;
+    pushWord(0x01, word(0x22), word(0x24), word(0x26));
+    pushWord(0x02, word(0x28), word(0x2A), word(0x2C));
+  }
 
   FakeBus() { regs[0x0F] = 0x6C; }
   bool restart() override { return restartOk; }
@@ -30,6 +57,21 @@ class FakeBus : public RegisterBus {
   }
   bool readRegisters(uint8_t first, uint8_t* data, size_t length) override {
     if (failReads) return false;
+    if (first == 0x3A && length == 2) {
+      refill();
+      data[0] = static_cast<uint8_t>(fifo.size() & 0xFF);
+      data[1] = static_cast<uint8_t>(((fifo.size() >> 8) & 0x03) | (overrun ? 0x40 : 0));
+      return true;
+    }
+    if (first == 0x78 && length == 7) {
+      if (fifo.empty()) {
+        memset(data, 0, length);
+        return true;
+      }
+      memcpy(data, fifo.front().data(), length);
+      fifo.pop_front();
+      return true;
+    }
     for (size_t i = 0; i < length; ++i) data[i] = regs[(first + i) & 0xFF];
     return true;
   }
@@ -46,6 +88,8 @@ class FakeBus : public RegisterBus {
     setWord(0x2A, ay);
     setWord(0x2C, az);
     regs[0x1E] = 0x03;
+    live = true;
+    fifo.clear();
   }
   int lastWriteTo(uint8_t reg) const {
     for (auto it = writes.rbegin(); it != writes.rend(); ++it)
@@ -133,7 +177,7 @@ void test_scaling_at_several_values() {
   fakeNow = 123456;
   Sample out{};
   TEST_ASSERT_EQUAL(static_cast<int>(ReadResult::kSample), static_cast<int>(s.read(out)));
-  TEST_ASSERT_EQUAL_UINT32(123456, out.timestampUs);
+  TEST_ASSERT_UINT32_WITHIN(9615, 123456, out.timestampUs);
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 2049 * 0.000488f * 9.80665f, out.accelMps2.x);
   TEST_ASSERT_FLOAT_WITHIN(0.001f, -4098 * 0.000488f * 9.80665f, out.accelMps2.y);
   TEST_ASSERT_EQUAL_FLOAT(0.0f, out.accelMps2.z);
@@ -167,17 +211,123 @@ void test_near_rail_flags() {
   TEST_ASSERT_EQUAL_UINT8(0, out.qualityFlags);
 }
 
-void test_no_data_until_both_sensors_ready() {
+void test_no_data_until_both_halves_of_a_sample_arrive() {
   FakeBus bus;
   Lsm6dsoxSensor s(bus, fakeNowUs, noDelay);
   beginSettled(s, bus);
+  bus.live = false;
+  bus.fifo.clear();
   Sample out{};
   out.timestampUs = 77;
-  bus.regs[0x1E] = 0x01;  // only accelerometer
   TEST_ASSERT_EQUAL(static_cast<int>(ReadResult::kNoData), static_cast<int>(s.read(out)));
-  bus.regs[0x1E] = 0x00;
+  bus.pushWord(0x02, 100, 0, 0);  // accelerometer only
   TEST_ASSERT_EQUAL(static_cast<int>(ReadResult::kNoData), static_cast<int>(s.read(out)));
   TEST_ASSERT_EQUAL_UINT32(77, out.timestampUs);
+  bus.pushWord(0x01, 100, 0, 0);  // the gyro word completes it
+  TEST_ASSERT_EQUAL(static_cast<int>(ReadResult::kSample), static_cast<int>(s.read(out)));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 100 * 0.000488f * 9.80665f, out.accelMps2.x);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 100 * 0.07f * 0.01745329252f, out.gyroRadps.x);
+}
+
+void test_init_starts_the_fifo_in_continuous_mode() {
+  FakeBus bus;
+  Lsm6dsoxSensor s(bus, fakeNowUs, noDelay);
+  TEST_ASSERT_TRUE(s.begin());
+  TEST_ASSERT_EQUAL_INT(0x44, bus.lastWriteTo(0x09));  // gyro and accelerometer batched at 104 Hz
+  TEST_ASSERT_EQUAL_INT(0x06, bus.lastWriteTo(0x0A));  // continuous mode
+}
+
+void test_a_backlog_is_delivered_complete_in_order_with_spaced_timestamps() {
+  FakeBus bus;
+  Lsm6dsoxSensor s(bus, fakeNowUs, noDelay);
+  beginSettled(s, bus);
+  bus.live = false;
+  bus.fifo.clear();
+  for (int i = 1; i <= 6; ++i) bus.pushSet(static_cast<int16_t>(i * 10), static_cast<int16_t>(i * 100));
+  fakeNow = 1000000;
+  Sample out{};
+  uint32_t previous = 0;
+  for (int i = 1; i <= 6; ++i) {
+    TEST_ASSERT_EQUAL(static_cast<int>(ReadResult::kSample), static_cast<int>(s.read(out)));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, i * 100 * 0.000488f * 9.80665f, out.accelMps2.x);
+    if (i > 1) TEST_ASSERT_UINT32_WITHIN(400, 9615, out.timestampUs - previous);
+    previous = out.timestampUs;
+  }
+  TEST_ASSERT_UINT32_WITHIN(5000, 1000000 - 4807, previous);  // the newest is about half a period old
+  TEST_ASSERT_EQUAL(static_cast<int>(ReadResult::kNoData), static_cast<int>(s.read(out)));
+}
+
+// A slow loop must not spread the start-up discards over ten passes: that outlasts the stall timeout and the
+// sensor is restarted for ever.
+void test_queued_start_up_samples_are_discarded_in_one_read() {
+  FakeBus bus;
+  Lsm6dsoxSensor s(bus, fakeNowUs, noDelay);
+  TEST_ASSERT_TRUE(s.begin());
+  for (int i = 1; i <= Lsm6dsoxSensor::kSettleSamples + 2; ++i) bus.pushSet(0, static_cast<int16_t>(i * 100));
+  Sample out{};
+  TEST_ASSERT_EQUAL(static_cast<int>(ReadResult::kSample), static_cast<int>(s.read(out)));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, (Lsm6dsoxSensor::kSettleSamples + 1) * 100 * 0.000488f * 9.80665f,
+                           out.accelMps2.x);
+}
+
+void test_sleeping_stops_the_fifo_and_waking_starts_it_empty() {
+  FakeBus bus;
+  Lsm6dsoxSensor s(bus, fakeNowUs, noDelay);
+  beginSettled(s, bus);
+  TEST_ASSERT_TRUE(s.setSleepMode(true));
+  TEST_ASSERT_EQUAL_INT(0x00, bus.lastWriteTo(0x0A));  // bypass
+  bus.writes.clear();
+  TEST_ASSERT_TRUE(s.setSleepMode(false));
+  TEST_ASSERT_EQUAL_INT(0x06, bus.lastWriteTo(0x0A));
+  TEST_ASSERT_TRUE(s.armWakeOnMotion(0.1f, false));
+  TEST_ASSERT_EQUAL_INT(0x00, bus.lastWriteTo(0x0A));
+}
+
+void test_clock_follows_a_sensor_that_runs_fast() {
+  SampleClock clock(9615);
+  uint32_t now = 500000, stamp = 0, previous = 0;
+  const uint32_t truePeriod = 9330;  // about 3 % faster than nominal
+  for (int i = 0; i < 4000; ++i) {
+    now += truePeriod;
+    previous = stamp;
+    stamp = clock.stamp(now, 0);
+    TEST_ASSERT_TRUE(i == 0 || static_cast<int32_t>(stamp - previous) > 0);
+  }
+  TEST_ASSERT_UINT32_WITHIN(60, truePeriod, stamp - previous);
+  TEST_ASSERT_UINT32_WITHIN(6000, now, stamp);
+}
+
+void test_clock_stays_steady_when_reads_are_bunched() {
+  SampleClock clock(9615);
+  uint32_t now = 500000, previous = 0;
+  clock.stamp(now, 0);
+  for (int batch = 0; batch < 50; ++batch) {
+    now += 5 * 9615 + (batch % 2 ? 3000 : -3000);  // the loop wakes early or late
+    for (int newer = 4; newer >= 0; --newer) {
+      const uint32_t stamp = clock.stamp(now, static_cast<uint16_t>(newer));
+      if (previous) TEST_ASSERT_UINT32_WITHIN(800, 9615, stamp - previous);
+      previous = stamp;
+    }
+  }
+}
+
+void test_clock_jumps_forward_over_lost_samples() {
+  SampleClock clock(9615);
+  const uint32_t first = clock.stamp(1000000, 0);
+  const uint32_t after = clock.stamp(4000000, 0);  // three seconds of samples never arrived
+  TEST_ASSERT_TRUE(after - first > 2900000);
+}
+
+void test_clock_is_safe_across_a_microsecond_wrap() {
+  SampleClock clock(9615);
+  uint32_t now = 0xFFFFFFFFu - 20000u;
+  uint32_t previous = clock.stamp(now, 0);
+  for (int i = 0; i < 10; ++i) {
+    now += 9615;
+    const uint32_t stamp = clock.stamp(now, 0);
+    TEST_ASSERT_UINT32_WITHIN(400, 9615, stamp - previous);
+    previous = stamp;
+  }
 }
 
 void test_read_error_leaves_output_unchanged() {
@@ -371,7 +521,15 @@ int main(int, char**) {
   RUN_TEST(test_init_write_failure_fails_begin);
   RUN_TEST(test_scaling_at_several_values);
   RUN_TEST(test_near_rail_flags);
-  RUN_TEST(test_no_data_until_both_sensors_ready);
+  RUN_TEST(test_no_data_until_both_halves_of_a_sample_arrive);
+  RUN_TEST(test_init_starts_the_fifo_in_continuous_mode);
+  RUN_TEST(test_a_backlog_is_delivered_complete_in_order_with_spaced_timestamps);
+  RUN_TEST(test_queued_start_up_samples_are_discarded_in_one_read);
+  RUN_TEST(test_sleeping_stops_the_fifo_and_waking_starts_it_empty);
+  RUN_TEST(test_clock_follows_a_sensor_that_runs_fast);
+  RUN_TEST(test_clock_stays_steady_when_reads_are_bunched);
+  RUN_TEST(test_clock_jumps_forward_over_lost_samples);
+  RUN_TEST(test_clock_is_safe_across_a_microsecond_wrap);
   RUN_TEST(test_first_samples_after_start_are_discarded);
   RUN_TEST(test_gyro_flagged_above_encodable_limit);
   RUN_TEST(test_read_error_leaves_output_unchanged);

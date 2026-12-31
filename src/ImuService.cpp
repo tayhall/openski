@@ -40,12 +40,14 @@ void begin() {
   }
 }
 
-void tick() {
+bool tick() {
   // The sensor can be missed at power-up. Keep trying quietly so a reconnected or late sensor comes online.
   if (imuMonitor.retryBegin(millis(), kRetryIntervalMs)) {
     Serial.printf("IMU ready after retry: %s\n", imuMonitor.sensorName());
   }
+  const uint32_t before = imuMonitor.stats().samples;
   imuMonitor.poll();
+  const bool fresh = imuMonitor.stats().samples != before;
   if (imuMonitor.checkStall(millis(), kStallMs)) {
     Serial.printf("IMU stalled: no new sample for 1 s, re-initialising (stall %lu)\n",
                   static_cast<unsigned long>(imuMonitor.stats().stalls));
@@ -54,7 +56,7 @@ void tick() {
   const unsigned long now = millis();
   if (!imuMonitor.hasSample() || stats.samples == lastLoggedSampleCount ||
       now - lastSampleLogMs < 500) {
-    return;
+    return fresh;
   }
 
   lastLoggedSampleCount = stats.samples;
@@ -65,6 +67,7 @@ void tick() {
                 sample.accelMps2.x, sample.accelMps2.y, sample.accelMps2.z,
                 sample.gyroRadps.x, sample.gyroRadps.y, sample.gyroRadps.z,
                 sample.temperatureC);
+  return fresh;
 }
 
 const ImuMonitor& monitor() { return imuMonitor; }

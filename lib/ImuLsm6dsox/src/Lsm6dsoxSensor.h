@@ -2,6 +2,7 @@
 
 #include "Imu.h"
 #include "RegisterBus.h"
+#include "SampleClock.h"
 
 namespace openski::imu {
 
@@ -29,6 +30,10 @@ class Lsm6dsoxSensor final : public ImuSensor {
   static uint8_t wakeThresholdSteps(float thresholdMps2);
 
   // Register map (ST lsm6dsox_reg.h).
+  static constexpr uint8_t kRegFifoCtrl3 = 0x09;
+  static constexpr uint8_t kRegFifoCtrl4 = 0x0A;
+  static constexpr uint8_t kRegFifoStatus1 = 0x3A;  // then FIFO_STATUS2; unread words in 10 bits
+  static constexpr uint8_t kRegFifoDataOutTag = 0x78;  // tag byte then X/Y/Z, one FIFO word per 7-byte read
   static constexpr uint8_t kRegInt1Ctrl = 0x0D;
   static constexpr uint8_t kRegInt2Ctrl = 0x0E;
   static constexpr uint8_t kRegWhoAmI = 0x0F;
@@ -56,6 +61,14 @@ class Lsm6dsoxSensor final : public ImuSensor {
   static constexpr uint8_t kCtrl4Value = 0x02;  // LPF1_SEL_G
   static constexpr uint8_t kCtrl6Value = 0x03;  // FTYPE = 011
   static constexpr uint8_t kCtrl8Value = 0x00;  // HPCF_XL = ODR/4, slope/HP path off
+  // FIFO: both sensors batched at their 104 Hz output rate, continuous mode (the oldest words are dropped when
+  // full, about 2.4 s). Each sample is two tagged words, so a late loop loses nothing.
+  static constexpr uint8_t kFifoCtrl3Value = 0x44;  // BDR_GY = BDR_XL = 104 Hz
+  static constexpr uint8_t kFifoContinuous = 0x06;
+  static constexpr uint8_t kFifoBypass = 0x00;  // stops batching and empties the FIFO
+  static constexpr uint8_t kTagGyro = 0x01;
+  static constexpr uint8_t kTagAccel = 0x02;
+  static constexpr uint32_t kSamplePeriodUs = 9615;  // 104 Hz nominal
   // Sleep mode: accelerometer 26 Hz in low-power mode (XL_HM_MODE) with the same +-16 g range and LPF2, gyro
   // powered down. A few tens of microamps in place of about half a milliamp at 104 Hz with the gyro on.
   static constexpr uint8_t kCtrl1SleepValue = 0x26;  // ODR 26 Hz | +-16 g | LPF2 on
@@ -87,6 +100,13 @@ class Lsm6dsoxSensor final : public ImuSensor {
   bool initialized_ = false;
   uint8_t settleRemaining_ = 0;
   bool sleepMode_ = false;
+  void restartFifoState();
+  SampleClock clock_{kSamplePeriodUs};
+  uint8_t gyroWord_[6]{};
+  uint8_t accelWord_[6]{};
+  bool haveGyro_ = false;
+  bool haveAccel_ = false;
+  float temperatureC_ = 0;
 };
 
 }  // namespace openski::imu

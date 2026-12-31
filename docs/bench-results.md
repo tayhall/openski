@@ -270,3 +270,22 @@ The longest gap between records was 27 ms. Downloads were measured with the phon
 ## 2026-12-31: first phone firmware update
 
 Board `ski-boot-1f80` (XIAO ESP32S3 + LSM6DSOX, mains powered, no cell), release build 8 (`2f8e123`) sent by the app over BLE with the phone one floor above the board. The app showed "Updated"; the board restarted and was still running 334 s later, past the 5-minute rollback limit. The app download and install over the sideloaded build also worked. Transfer time not recorded. Not tested: rollback of a bad or hanging build, a dropped link mid-transfer, a build whose code differs from what the board already ran.
+
+## 2026-12-31: LSM6DSOX sample queue (ski-boot-1f80, over Wi-Fi)
+
+Branch `feat/imu-fifo`, first bench run of the change, on top of 903ac07. Sample rate is the change in `sample_count` over `uptime_ms`; the board was stationary, phone connected.
+
+| Firmware | Main loop delay | Run | Samples/s | Timestamp gaps | Longest interval |
+|---|---|---|---|---|---|
+| 2f8e123 (polled) | 2 ms | 60 s | 104.02 | 11 since boot (about 7 h) | 63 ms since boot |
+| queued | 2 ms | 120 s | 104.04 | 0 | 10.1 ms |
+| queued, first version | 150 ms (stress) | 90 s | 0 | - | - (45 sensor restarts in the window) |
+| queued, fixed | 150 ms (stress) | 120 s | 104.05 | 0 | 9.9 ms |
+
+The first version dropped one start-up sample per loop pass, so with a slow loop the ten of them outlasted the 1 s stall timeout and the sensor restarted for ever. Fixed, with a host test. Intervals of queued samples are reconstructed, so the sample count, not the interval, is the evidence that nothing was lost.
+
+Not checked: a flash recording and a live recording in the app on this build, motion and turn detection while skiing or rolling, and an overrun longer than the queue (about 2.4 s).
+
+## 2026-12-31: light sleep trial (throwaway branch, spare board, no sensor)
+
+Libraries rebuilt with power management (`arduino, espidf`). Phone connected, Wi-Fi on: asleep 64% of 91 s with a 20 ms loop delay and 72% with 50 ms, no BLE drops over about 9 minutes. Current not measured. The rebuild must set `CONFIG_ESP32S3_UNIVERSAL_MAC_ADDRESSES_TWO`: the default of four moves the BLE address and the phone never reconnects.

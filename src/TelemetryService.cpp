@@ -348,7 +348,11 @@ void handleAcquisition() {
       "\"nominal_sample_rate_hz\":%u,\"accel_full_scale_g\":%u,"
       "\"gyro_full_scale_deg_s\":%u,\"nominal_gyro_bandwidth_hz\":%s,"
       "\"timestamp_unit\":\"us\",\"timestamp_bits\":32,"
+#ifdef OPENSKI_IMU_LSM6DSOX
+      "\"timestamp_reference\":\"reconstructed_from_sensor_queue\","
+#else
       "\"timestamp_reference\":\"device_read_completion\","
+#endif
       "\"accel_unit\":\"m/s2\",\"gyro_unit\":\"rad/s\","
       "\"sample_count\":%lu,\"read_failures\":%lu,\"stalls\":%lu,"
       "\"gap_review_threshold_us\":20000,\"timestamp_gaps\":%lu,"

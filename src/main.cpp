@@ -44,10 +44,16 @@ void setup() {
 }
 
 void loop() {
-  openski::imu::tick();
+  // Samples queue in the sensor while the loop is away, so each one goes through every consumer in turn.
+  constexpr int kMaxSamplesPerLoop = 32;  // bounded so a long backlog cannot starve the radios
+  for (int taken = 0; taken < kMaxSamplesPerLoop; ++taken) {
+    const bool fresh = openski::imu::tick();
+    openski::motion::tick();
+    openski::recorder::tick(openski::imu::monitor());
+    openski::bluetooth::sampleTick();
+    if (!fresh) break;
+  }
   openski::magnetometer::tick();
-  openski::motion::tick();
-  openski::recorder::tick(openski::imu::monitor());
   openski::wifi::tick();
   openski::ota::tick();
   openski::telemetry::tick();
@@ -57,6 +63,7 @@ void loop() {
   openski::diagnostics::tick();
   openski::battery::tick();
   openski::sleep::tick();  // blocks while asleep
-  // Poll fast enough to catch every 100 Hz IMU sample. A 10 ms delay plus work caught only about 83 per second.
+  // The LSM6DSOX queues samples, but the MPU-6050 does not: poll fast enough to catch every 100 Hz sample
+  // (a 10 ms delay plus work caught only about 83 per second).
   delay(2);
 }

@@ -687,6 +687,8 @@ Diagnostics diagnostics() {
 }
 bool recording() { return recorder::status().recording; }
 
+void sampleTick() { notifyLatestSample(); }
+
 void tick() {
   if (server == nullptr) return;  // BLE was not started (safe boot after a brownout)
   if (!clientConnected && !advertising) {

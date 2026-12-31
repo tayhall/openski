@@ -4,7 +4,7 @@
 
 namespace openski::imu {
 void begin();
-void tick();
+bool tick();  // true if it took a new sample; call again until false to drain the sensor's queue
 const ImuMonitor& monitor();
 // Sleeping boots: accelerometer-only low-power acquisition, polled without the serial log. See ImuSensor.
 bool setSleepMode(bool on);
