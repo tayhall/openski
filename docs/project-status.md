@@ -4,6 +4,16 @@ Reviewed against merged PRs #1–#43 and main commit `b6cfd68`. This is a reposi
 
 OpenSki now comprises boot-sensor firmware, an Android training/recording/analysis app, and phone-only whole-day tracking. The main development need is integrated validation on the new hardware. Cuff roll is not snow-relative ski edge angle.
 
+## Current work — 31 December 2026 (start here)
+
+The newest code is on branch `feat/doze`, not `main`. Start new work from `feat/doze`. The sections below describe the older merged baseline.
+
+- **On `feat/doze`:** app and firmware updates from the phone, the LSM6DSOX sample queue, light sleep in on-snow mode, and clearer build numbers on the app's Updates screen.
+- **Releases:** a push to `main`, `feat/**` or `claude/**` builds the app and boot firmware and publishes `build-N` (`.github/workflows/release.yml`). The phone offers the highest build, so app work needs no PC. A cloud session cannot reach the boots or the phone.
+- **Seen working:** a phone update of the sleeping firmware to the sensor board (Build 11).
+- **Open:** the spare board (no sensor) refused the Build 11 update; the message shown on the phone is needed to find why.
+- **Not yet checked:** a 10 minute run in on-snow mode, a recording and turn detection on the sleeping build, rollback of a bad build, a dropped link during an update, and current draw.
+
 ## Merged work
 
 Later PRs supersede earlier limitations where explicitly described.
