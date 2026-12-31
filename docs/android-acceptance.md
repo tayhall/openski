@@ -278,4 +278,4 @@ Needs a published release and a boot flashed once from the PC. Nothing here has 
 - [ ] A recording, a run or unrecovered data blocks the update with a plain reason.
 - [ ] A build that crashes at start rolls back and the screen says so.
 - [ ] App closed during the restart: reopening it within 5 minutes confirms the new build.
-- [ ] "Get app update" installs over the current app and keeps saved sessions.
+- [ ] "Install app Build N" installs over the current app and keeps saved sessions.

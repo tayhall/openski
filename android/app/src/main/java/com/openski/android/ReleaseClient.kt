@@ -17,12 +17,12 @@ class Release(val build: String, val apkUrl: String?, val firmware: List<Firmwar
  *  can be updated with no signal. Blocking: call from a background thread. */
 class ReleaseClient(private val dir: File, private val fetch: (String) -> ByteArray = ::httpGet) {
 
-    /** The newest published release that carries a manifest, or null. Throws when it cannot be reached. */
+    /** The published release with the highest build number that carries a manifest, or null. GitHub does not list
+     *  releases in build order ("build-10" sorts below "build-9"). Throws when it cannot be reached. */
     fun latest(): Release? {
         val releases = JSONArray(String(fetch(RELEASES_URL), Charsets.UTF_8))
-        for (i in 0 until releases.length()) {
-            val release = releases.getJSONObject(i)
-            if (release.optBoolean("draft")) continue
+        val published = (0 until releases.length()).map(releases::getJSONObject).filterNot { it.optBoolean("draft") }
+        for (release in published.sortedByDescending { it.optString("tag_name").substringAfterLast('-').toLongOrNull() ?: -1L }) {
             val assets = release.getJSONArray("assets")
             val urls = (0 until assets.length()).associate { assets.getJSONObject(it).let { a -> a.getString("name") to a.getString("browser_download_url") } }
             val manifest = urls["manifest.json"] ?: continue
@@ -79,7 +79,7 @@ class ReleaseClient(private val dir: File, private val fetch: (String) -> ByteAr
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     companion object {
-        const val RELEASES_URL = "https://api.github.com/repos/tayhall/openski/releases?per_page=10"
+        const val RELEASES_URL = "https://api.github.com/repos/tayhall/openski/releases?per_page=100"
         private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]*")
         private const val MAX_BYTES = 8 * 1024 * 1024
 

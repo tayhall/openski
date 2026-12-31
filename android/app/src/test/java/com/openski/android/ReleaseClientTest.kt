@@ -34,6 +34,13 @@ class ReleaseClientTest {
         assertArrayEquals(byteArrayOf(1, 2, 3), found.firmware.single().signature)
     }
 
+    // The order GitHub really gave: tag names as text, so build-10 came after build-6.
+    @Test fun theHighestBuildNumberWinsWhateverTheListOrder() {
+        publish("build-9", 9); publish("build-10", 10)
+        list(release("build-9"), release("build-8", draft = true), release("build-10"))
+        assertEquals(10L, client(folder.root).latest()!!.firmware.single().buildNumber)
+    }
+
     @Test fun aDownloadIsKeptOnlyWhenItMatchesItsHash() {
         val dir = File(folder.root, "release")
         publish("build-6", 6); list(release("build-6"))

@@ -28,8 +28,8 @@ class UpdatesActivity : Activity() {
     private var busy = false
 
     private val status by lazy { Snow.text(this, "", Snow.Type.BODY) }
-    private val download by lazy { Snow.button(this, "Check and download", Snow.ButtonKind.PRIMARY) { fetchLatest() } }
-    private val appUpdate by lazy { Snow.button(this, "Get app update", Snow.ButtonKind.SECONDARY) { openApk() } }
+    private val download by lazy { Snow.button(this, "Get latest build (needs signal)", Snow.ButtonKind.PRIMARY) { fetchLatest() } }
+    private val appUpdate by lazy { Snow.button(this, "", Snow.ButtonKind.SECONDARY) { openApk() } }
     private val bootText = mutableMapOf<String, android.widget.TextView>()
     private val bootButton = mutableMapOf<String, android.widget.Button>()
 
@@ -56,7 +56,7 @@ class UpdatesActivity : Activity() {
         }
         fun add(view: android.view.View, top: Int = 12) = column.addView(view, Snow.fullWidth(0, this, top))
         add(Snow.text(this, "Updates", Snow.Type.HERO))
-        add(Snow.text(this, "Download while you have signal. Boots can then be updated anywhere, with no recording running and nothing left to recover.", Snow.Type.BODY, Snow.INK_SOFT))
+        add(Snow.text(this, "First get the latest build while you have signal. Then install it on the phone and on each boot; boots need no signal.", Snow.Type.BODY, Snow.INK_SOFT))
         add(status, 16); add(download); add(appUpdate)
         listOf("L", "R").forEach { side ->
             val text = Snow.text(this, "", Snow.Type.BODY)
@@ -83,6 +83,11 @@ class UpdatesActivity : Activity() {
 
     override fun onDestroy() { io.shutdown(); super.onDestroy() }
 
+    private val installed by lazy {
+        @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
+    }
+    private fun available(held: Release?) = held?.firmware?.firstOrNull()?.buildNumber  // app and boot share it
+
     private fun name(side: String) = if (side == "L") "Left boot" else "Right boot"
 
     private fun fetchLatest() {
@@ -95,7 +100,7 @@ class UpdatesActivity : Activity() {
             }
             runOnUiThread {
                 busy = false
-                result.onSuccess { latest = it; release = releases.stored(); message = "Downloaded." }
+                result.onSuccess { latest = it; release = releases.stored(); message = "Got ${available(it)?.let(UpdateText::build) ?: it.build}." }
                     .onFailure { message = "Could not download: ${it.message}. What you already have is kept." }
                 render()
             }
@@ -120,9 +125,13 @@ class UpdatesActivity : Activity() {
 
     private fun render() {
         val held = release
-        status.text = listOfNotNull(if (held == null) "Nothing downloaded yet." else "Downloaded: ${held.build}", message.ifEmpty { null }).joinToString("\n")
+        val ready = available(held)
+        status.text = listOfNotNull(UpdateText.appNow(installed),
+            "Downloaded to this phone: " + (ready?.let { "${UpdateText.build(it)} (${held?.build})" } ?: "nothing yet"),
+            message.ifEmpty { null }).joinToString("\n")
         download.isEnabled = !busy
-        appUpdate.isEnabled = (latest ?: held)?.apkUrl != null
+        appUpdate.text = UpdateText.appButton(installed, ready)
+        appUpdate.isEnabled = (latest ?: held)?.apkUrl != null && ready != null && ready > installed
         listOf("L", "R").forEach { side ->
             val info = service?.bootInfo(side)
             val sender = service?.updateStatus(side)
@@ -138,9 +147,9 @@ class UpdatesActivity : Activity() {
             val current = when {
                 info == null && service?.connectedSides()?.contains(side) != true -> "Not connected. Switch the boot on and keep it close."
                 info == null -> "Connected. It needs one update from the PC before the phone can update it."
-                image != null && image.buildNumber == info.buildNumber -> "${info.build}. Up to date."
-                else -> info.build
+                else -> "\n" + UpdateText.bootLines(info.buildNumber, image?.buildNumber)
             }
+            bootButton[side]?.text = UpdateText.bootButton(name(side), info?.buildNumber, image?.buildNumber)
             // The end of the address is what tells two boots apart; it is printed nowhere else on this screen.
             val tail = service?.assignedAddress(side)?.takeLast(5)?.let { " (ends $it)" }.orEmpty()
             bootText[side]?.text = listOfNotNull("${name(side)}$tail: $current", state,
