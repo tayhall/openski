@@ -306,7 +306,12 @@ void tick() {
   unsigned long lastNewSampleMs = millis();
   for (;;) {
     esp_light_sleep_start();
-    imu::pollQuiet();
+    // Take everything waiting: at full rate (no low-power mode) the sensor queues samples while we sleep.
+    for (int i = 0; i < 512; ++i) {
+      const uint32_t before = imu::monitor().stats().samples;
+      imu::pollQuiet();
+      if (imu::monitor().stats().samples == before) break;
+    }
     const imu::Stats& stats = imu::monitor().stats();
     if (!imu::monitor().hasSample() || stats.samples == lastSamples) {
       if (millis() - lastNewSampleMs > kSensorSilentMs) {

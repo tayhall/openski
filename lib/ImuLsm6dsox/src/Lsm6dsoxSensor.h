@@ -106,6 +106,8 @@ class Lsm6dsoxSensor final : public ImuSensor {
   uint8_t accelWord_[6]{};
   bool haveGyro_ = false;
   bool haveAccel_ = false;
+  uint8_t gyroSlot_ = 0;
+  uint8_t accelSlot_ = 0;
   float temperatureC_ = 0;
 };
 

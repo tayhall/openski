@@ -8,6 +8,7 @@
 #include "ModeService.h"
 #include "MotionService.h"
 #include "OtaService.h"
+#include "PowerService.h"
 #include "RecorderService.h"
 #include "SecretStore.h"
 #include "SleepService.h"
@@ -63,7 +64,8 @@ void loop() {
   openski::diagnostics::tick();
   openski::battery::tick();
   openski::sleep::tick();  // blocks while asleep
-  // The LSM6DSOX queues samples, but the MPU-6050 does not: poll fast enough to catch every 100 Hz sample
-  // (a 10 ms delay plus work caught only about 83 per second).
-  delay(2);
+  openski::power::tick();
+  // Awake: 2 ms, which the polled MPU-6050 needs to catch every 100 Hz sample. Dozing: longer, so the chip can
+  // light sleep while the LSM6DSOX queues samples.
+  delay(openski::power::loopDelayMs());
 }

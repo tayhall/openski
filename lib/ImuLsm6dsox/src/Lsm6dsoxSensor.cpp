@@ -169,12 +169,19 @@ ReadResult Lsm6dsoxSensor::read(Sample& out) {
     }
     --level;
     const uint8_t tag = word[0] >> 3;
+    // The chip numbers each time slot (2 bits). Only words of one slot make a sample: a half left over from a
+    // lost word (I2C error, overflow, start-up) is dropped instead of shifting every later pair by one.
+    const uint8_t slot = (word[0] >> 1) & 0x03;
     if (tag == kTagGyro) {
       memcpy(gyroWord_, word + 1, sizeof(gyroWord_));
       haveGyro_ = true;
+      gyroSlot_ = slot;
+      if (haveAccel_ && accelSlot_ != slot) haveAccel_ = false;
     } else if (tag == kTagAccel) {
       memcpy(accelWord_, word + 1, sizeof(accelWord_));
       haveAccel_ = true;
+      accelSlot_ = slot;
+      if (haveGyro_ && gyroSlot_ != slot) haveGyro_ = false;
     }
     if (!(haveGyro_ && haveAccel_)) continue;
     haveGyro_ = haveAccel_ = false;

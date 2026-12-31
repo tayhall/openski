@@ -25,8 +25,9 @@ class FakeBus : public RegisterBus {
   std::deque<std::array<uint8_t, 7>> fifo;
   bool live = false;
   bool overrun = false;
-  void pushWord(uint8_t tag, int16_t x, int16_t y, int16_t z) {
-    std::array<uint8_t, 7> w{static_cast<uint8_t>(tag << 3)};
+  uint8_t slot = 0;
+  void pushWord(uint8_t tag, int16_t x, int16_t y, int16_t z, uint8_t cnt = 0xFF) {
+    std::array<uint8_t, 7> w{static_cast<uint8_t>((tag << 3) | (((cnt == 0xFF ? slot : cnt) & 3) << 1))};
     const int16_t v[3] = {x, y, z};
     for (int i = 0; i < 3; ++i) {
       w[1 + 2 * i] = static_cast<uint8_t>(v[i] & 0xFF);
@@ -37,12 +38,14 @@ class FakeBus : public RegisterBus {
   void pushSet(int16_t gx, int16_t ax) {
     pushWord(0x01, gx, 0, 0);
     pushWord(0x02, ax, 0, 0);
+    ++slot;
   }
   int16_t word(uint8_t lowReg) const { return static_cast<int16_t>(regs[lowReg] | (regs[lowReg + 1] << 8)); }
   void refill() {
     if (!live || !fifo.empty()) return;
     pushWord(0x01, word(0x22), word(0x24), word(0x26));
     pushWord(0x02, word(0x28), word(0x2A), word(0x2C));
+    ++slot;
   }
 
   FakeBus() { regs[0x0F] = 0x6C; }
@@ -268,6 +271,28 @@ void test_queued_start_up_samples_are_discarded_in_one_read() {
   TEST_ASSERT_EQUAL(static_cast<int>(ReadResult::kSample), static_cast<int>(s.read(out)));
   TEST_ASSERT_FLOAT_WITHIN(0.001f, (Lsm6dsoxSensor::kSettleSamples + 1) * 100 * 0.000488f * 9.80665f,
                            out.accelMps2.x);
+}
+
+// One lost or orphaned word must not pair every later accelerometer reading with the next gyro reading.
+void test_an_orphaned_word_never_skews_the_pairing() {
+  for (uint8_t orphan = 1; orphan <= 2; ++orphan) {  // gyro alone, then accelerometer alone
+    FakeBus bus;
+    Lsm6dsoxSensor s(bus, fakeNowUs, noDelay);
+    beginSettled(s, bus);
+    bus.live = false;
+    bus.fifo.clear();
+    bus.pushWord(orphan, 999, 0, 0, 0);  // its partner from time slot 0 was lost
+    for (int i = 1; i <= 3; ++i) {
+      bus.pushWord(0x01, static_cast<int16_t>(i * 100), 0, 0, static_cast<uint8_t>(i));
+      bus.pushWord(0x02, static_cast<int16_t>(i * 100), 0, 0, static_cast<uint8_t>(i));
+    }
+    Sample out{};
+    for (int i = 1; i <= 3; ++i) {
+      TEST_ASSERT_EQUAL(static_cast<int>(ReadResult::kSample), static_cast<int>(s.read(out)));
+      TEST_ASSERT_FLOAT_WITHIN(0.001f, i * 100 * 0.000488f * 9.80665f, out.accelMps2.x);
+      TEST_ASSERT_FLOAT_WITHIN(1e-4f, i * 100 * 0.07f * 0.01745329252f, out.gyroRadps.x);
+    }
+  }
 }
 
 void test_sleeping_stops_the_fifo_and_waking_starts_it_empty() {
@@ -525,6 +550,7 @@ int main(int, char**) {
   RUN_TEST(test_init_starts_the_fifo_in_continuous_mode);
   RUN_TEST(test_a_backlog_is_delivered_complete_in_order_with_spaced_timestamps);
   RUN_TEST(test_queued_start_up_samples_are_discarded_in_one_read);
+  RUN_TEST(test_an_orphaned_word_never_skews_the_pairing);
   RUN_TEST(test_sleeping_stops_the_fifo_and_waking_starts_it_empty);
   RUN_TEST(test_clock_follows_a_sensor_that_runs_fast);
   RUN_TEST(test_clock_stays_steady_when_reads_are_bunched);

@@ -5,6 +5,9 @@
 .vscode/
 include/wifi_config.h
 platformio.local.ini
+# Generated from sdkconfig.defaults by the IDF build
+sdkconfig.*
+!sdkconfig.defaults
 *.bin
 *.elf
 firmware.zip

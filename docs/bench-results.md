@@ -289,3 +289,14 @@ Not checked: a flash recording and a live recording in the app on this build, mo
 ## 2026-12-31: light sleep trial (throwaway branch, spare board, no sensor)
 
 Libraries rebuilt with power management (`arduino, espidf`). Phone connected, Wi-Fi on: asleep 64% of 91 s with a 20 ms loop delay and 72% with 50 ms, no BLE drops over about 9 minutes. Current not measured. The rebuild must set `CONFIG_ESP32S3_UNIVERSAL_MAC_ADDRESSES_TWO`: the default of four moves the BLE address and the phone never reconnects.
+
+## 2026-12-31: light sleep in the boot firmware (ski-boot-1f80, sensor fitted)
+
+Branch `feat/doze` (tree on f6715d8). Diagnostics mode, Wi-Fi and 50 Hz live stream on, phone connected, doze forced with `GET /api/v1/power?doze_s=600`.
+
+| State | Run | Samples/s | Gaps | BLE drops |
+|---|---|---|---|---|
+| awake | 60 s | 104.04 | 0 | 0 |
+| dozing | 180 s | 104.03 | 0 | 0 |
+
+Asleep 42% of the dozing period (`esp_pm` statistics). Current not measured. Not checked: on-snow mode itself (Wi-Fi off), a recording or a firmware update on this build, and behaviour over hours.

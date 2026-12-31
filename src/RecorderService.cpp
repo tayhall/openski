@@ -19,7 +19,7 @@ namespace {
 constexpr char kSessionPath[] = "/openski-session.bin";
 constexpr size_t kRecordSize = 16;
 constexpr size_t kBatchRecords = 16;
-constexpr size_t kQueueRecords = 256;
+constexpr size_t kQueueRecords = 512;  // more than the sensor can hand over after a stall
 // Batches between flushes to flash, about 1.2 s at 104 Hz: the most a power cut can lose beyond the queue.
 constexpr size_t kBatchesPerFlush = 8;
 constexpr uint8_t kStorageLimitPercent = 70;

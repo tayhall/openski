@@ -24,6 +24,7 @@
 #include "Lis3mdlMagnetometer.h"
 #endif
 #include "MotionService.h"
+#include "PowerService.h"
 #include "RecorderService.h"
 #include "SleepService.h"
 #include "WakeDetector.h"
@@ -499,6 +500,12 @@ void begin() {
   server.on("/api/v1/battery", HTTP_GET, handleBattery);
   server.on("/api/v1/mag", HTTP_GET, handleMag);
   server.on("/api/v1/status", HTTP_GET, handleStatus);
+  server.on("/api/v1/power", HTTP_GET, [] {
+    if (server.hasArg("doze_s")) power::requestBench(static_cast<uint32_t>(server.arg("doze_s").toInt()));
+    static char text[4096];
+    power::report(text, sizeof(text));
+    server.send(200, "text/plain", text);
+  });
   server.on("/api/v1/ble", HTTP_GET, handleStatus);
   server.onNotFound(handleNotFound);
 }
