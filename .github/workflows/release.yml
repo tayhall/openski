@@ -88,7 +88,7 @@ jobs:
           # A release the boots would refuse is worse than none.
           openssl ec -in "$keys/firmware.pem" -pubout 2>/dev/null > "$keys/public.pem"
           sed -n '/BEGIN PUBLIC KEY/,/END PUBLIC KEY/p' include/update_key.h | sed 's/.*-----BEGIN/-----BEGIN/; s/KEY-----.*/KEY-----/' \
-            | diff - "$keys/public.pem" || { echo "::error::FIRMWARE_SIGNING_KEY does not match include/update_key.h"; exit 1; }
+            | tr -d '\r' | diff - "$keys/public.pem" || { echo "::error::FIRMWARE_SIGNING_KEY does not match include/update_key.h"; exit 1; }
 
           # Re-signed with the key the installed app already has, so it updates in place and keeps saved sessions.
           signer="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
