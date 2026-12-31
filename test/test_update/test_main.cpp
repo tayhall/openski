@@ -189,6 +189,14 @@ void a_repeated_end_after_success_stays_ok() {
   EXPECT_RESULT(kOnTrial, s.begin(8, kSig, 70, false, false, 4.0f, true));  // the committed slot is left alone
 }
 
+void a_board_with_no_cell_is_not_a_flat_one() {
+  FakeSink sink;
+  UpdateSession s(sink);
+  // On mains with nothing on the sense pin it reads a fraction of a volt.
+  EXPECT_RESULT(kOk, s.begin(8, kSig, 70, false, false, 0.18f, true));
+  EXPECT_RESULT(kLowBattery, s.begin(8, kSig, 70, false, false, 3.4f, true));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(absent_phone_reverts_after_limit);
@@ -205,5 +213,6 @@ int main(int, char**) {
   RUN_TEST(no_new_transfer_while_on_trial);
   RUN_TEST(a_silent_transfer_expires);
   RUN_TEST(a_repeated_end_after_success_stays_ok);
+  RUN_TEST(a_board_with_no_cell_is_not_a_flat_one);
   return UNITY_END();
 }

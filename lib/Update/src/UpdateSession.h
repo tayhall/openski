@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "BatteryMath.h"
+
 namespace openski::update {
 
 enum class Result : uint8_t {
@@ -48,7 +50,8 @@ class UpdateSession {
     if (onTrial || committed_) return Result::kOnTrial;
     if (recording) return Result::kRecording;
     if (dataHeld) return Result::kDataHeld;
-    if (cellValid && cellVolts < kMinUpdateVolts) return Result::kLowBattery;
+    // Under kImplausibleVolts there is no cell at all (mains powered, sense pin unconnected).
+    if (cellValid && cellVolts >= battery::kImplausibleVolts && cellVolts < kMinUpdateVolts) return Result::kLowBattery;
     if (signatureLength == 0 || signatureLength > kMaxSignatureBytes) return Result::kInvalid;
     if (size == 0 || size > kMaxImageBytes) return Result::kBadSize;
     // Releases are public and stay validly signed, so without this anyone in range could put an old one back.
