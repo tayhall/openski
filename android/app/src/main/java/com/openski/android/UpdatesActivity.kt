@@ -141,7 +141,9 @@ class UpdatesActivity : Activity() {
                 image != null && image.buildNumber == info.buildNumber -> "${info.build}. Up to date."
                 else -> info.build
             }
-            bootText[side]?.text = listOfNotNull("${name(side)}: $current", state,
+            // The end of the address is what tells two boots apart; it is printed nowhere else on this screen.
+            val tail = service?.assignedAddress(side)?.takeLast(5)?.let { " (ends $it)" }.orEmpty()
+            bootText[side]?.text = listOfNotNull("${name(side)}$tail: $current", state,
                 blocker?.takeIf { info != null && image != null && image.buildNumber > info.buildNumber && state == null }).joinToString("\n")
             bootButton[side]?.isEnabled = info != null && image != null && image.buildNumber > info.buildNumber && blocker == null
         }

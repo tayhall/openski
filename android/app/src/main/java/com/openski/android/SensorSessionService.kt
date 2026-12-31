@@ -584,7 +584,7 @@ class SensorSessionService : Service() {
         connectAddress(side, device.address, device)
     }
 
-    private fun assignedAddress(side: String): String? = addresses[side]
+    fun assignedAddress(side: String): String? = addresses[side]
         ?: getSharedPreferences(PREFS, MODE_PRIVATE).getString("sensor_$side", null)
 
     fun canAssign(side: String, address: String): Boolean = AssignmentPolicy.canAssign(side, address,
