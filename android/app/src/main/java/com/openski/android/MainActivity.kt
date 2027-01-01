@@ -65,6 +65,10 @@ class MainActivity : Activity() {
     private lateinit var skiCommand: TextView
     private val skiEventText = mutableMapOf<String, String>()
     private val skiStateText = mutableMapOf<String, String>()
+    private val bootReports = mutableMapOf<String, BootReport>()
+    private lateinit var zeroButton: Button
+    private lateinit var productionButton: Button
+    private lateinit var diagnosticsButton: Button
     private val headingTurnText = mutableMapOf<String, String>()
     private val magnetometerText = mutableMapOf<String, String>()
     private val liveOrientation=mutableMapOf<String,BootRoll>()
@@ -102,6 +106,7 @@ class MainActivity : Activity() {
                 if (side == "L") latestLeft = null else latestRight = null
                 (if (side == "L") leftPanel else rightPanel).clearReadings()
             }
+            if (message.contains("Disconnected", true)) { bootReports.remove(side); renderBootButtons() }
             if (activeSessionId != null && (message.contains("Disconnected") || message.contains("reconnect", true))) {
                 recordingStatus.text = "$side boot $message"
             }
@@ -129,6 +134,7 @@ class MainActivity : Activity() {
                 "${if (state.zeroed) "zeroed" else "not zeroed"} · roll " +
                 "${"%.0f".format(java.util.Locale.US, state.rollDegrees)}° pitch " +
                 "${"%.0f".format(java.util.Locale.US, state.pitchDegrees)}°"
+            bootReports[side] = BootReport(state.production, state.zeroed)
             renderSki()
         }
         override fun onHeadingTurn(side: String, turn: HeadingTurnFrame) = runOnUiThread {
@@ -333,17 +339,20 @@ class MainActivity : Activity() {
         })
         skiCommand = label("Connect a boot to send commands.", 14f, ACCENT)
         bootCard.addView(skiCommand, bottomMargin(dp(12)))
-        bootCard.addView(SkiUi.button(this, "Zero boots (stand still)", SkiUi.ButtonStyle.PRIMARY) {
+        zeroButton = SkiUi.button(this, "Zero boots (stand still)") {
             commandBoots("Zero") { service, side -> service.zeroSensor(side) }
-        })
-        bootCard.addView(SkiUi.button(this, "Production mode (battery)") {
+        }
+        bootCard.addView(zeroButton)
+        productionButton = SkiUi.button(this, "Production mode (battery)") {
             val blocked = sensorService?.productionBlockedReason()
             if (blocked != null) skiCommand.text = blocked
             else commandBoots("Production") { service, side -> service.setSensorMode(side, true) }
-        })
-        bootCard.addView(SkiUi.button(this, "Diagnostics mode (Wi-Fi + raw)") {
+        }
+        bootCard.addView(productionButton)
+        diagnosticsButton = SkiUi.button(this, "Diagnostics mode (Wi-Fi + raw)") {
             commandBoots("Diagnostics") { service, side -> service.setSensorMode(side, false) }
-        })
+        }
+        bootCard.addView(diagnosticsButton)
         skiStatus = label("No boot turn data yet.", 13f, SUBTLE)
         bootCard.addView(skiStatus, bottomMargin(dp(4)))
         lab.addView(bootCard, bottomMargin(dp(16)))
@@ -378,7 +387,21 @@ class MainActivity : Activity() {
         selectTab(selectedTab)
     }
 
+    private fun renderBootButtons() {
+        if (!::zeroButton.isInitialized) return
+        val connected = sensorService?.connectedSides().orEmpty()
+        val view = BootButtons.of(bootReports.filterKeys { it in connected }.values.toList())
+        listOf(zeroButton to view.zero, productionButton to view.production, diagnosticsButton to view.diagnostics)
+            .forEach { (button, state) ->
+                if (button.text.toString() == state.text) return@forEach
+                button.text = state.text
+                SkiUi.styleButton(button, if (state.on) SkiUi.ButtonStyle.PRIMARY else SkiUi.ButtonStyle.SECONDARY)
+                button.isSelected = state.on
+            }
+    }
+
     private fun renderSki() {
+        renderBootButtons()
         val sides = (skiEventText.keys + skiStateText.keys + headingTurnText.keys + magnetometerText.keys).sorted()
         skiStatus.text = if (sides.isEmpty()) "No boot turn data yet." else sides.joinToString("\n") { side ->
             "$side · ${skiStateText[side] ?: "no state yet"}\n   ${skiEventText[side] ?: "no half-turn yet"}" +

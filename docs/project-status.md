@@ -10,9 +10,9 @@ The newest code is on branch `feat/doze`, not `main`. Start new work from `feat/
 
 - **On `feat/doze`:** app and firmware updates from the phone, the LSM6DSOX sample queue, light sleep in on-snow mode, and clearer build numbers on the app's Updates screen.
 - **Releases:** a push to `main`, `feat/**` or `claude/**` builds the app and boot firmware and publishes `build-N` (`.github/workflows/release.yml`). The phone offers the highest build, so app work needs no PC. A cloud session cannot reach the boots or the phone.
-- **Seen working:** a phone update of the sleeping firmware to the sensor board (Build 11).
+- **Seen working:** a phone update of the sleeping firmware to the sensor board (Build 11), and a 10 minute on-snow mode run with no dropped link or lost samples.
 - **Open:** the spare board (no sensor) refused the Build 11 update; the message shown on the phone is needed to find why.
-- **Not yet checked:** a 10 minute run in on-snow mode, a recording and turn detection on the sleeping build, rollback of a bad build, a dropped link during an update, and current draw.
+- **Not yet checked:** a recording and turn detection on the sleeping build, rollback of a bad build, a dropped link during an update, and current draw.
 
 ## Merged work
 

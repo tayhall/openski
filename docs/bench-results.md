@@ -300,3 +300,13 @@ Branch `feat/doze` (tree on f6715d8). Diagnostics mode, Wi-Fi and 50 Hz live str
 | dozing | 180 s | 104.03 | 0 | 0 |
 
 Asleep 42% of the dozing period (`esp_pm` statistics). Current not measured. Not checked: on-snow mode itself (Wi-Fi off), a recording or a firmware update on this build, and behaviour over hours.
+
+## 2027-01-01: first on-snow mode run on the sleeping build (ski-boot-1f80, Build 11)
+
+Phone connected, production mode for about 10 minutes (switched in the app, so Wi-Fi off), then back to diagnostics.
+
+- Asleep about 400 s: at least 55% of the on-snow period (`esp_pm` statistics; the period's exact length was not recorded).
+- Bluetooth: 1 connection, 0 disconnections.
+- Samples: 0 timestamp gaps, 0 stalls, 0 read failures, longest interval 12.3 ms.
+
+Current not measured. Not checked: a recording on this build, and behaviour over hours.
