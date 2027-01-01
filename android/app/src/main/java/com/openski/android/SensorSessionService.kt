@@ -1257,7 +1257,8 @@ class SensorSessionService : Service() {
         clients[side]?.isReady != true -> "Connect this boot first."
         clients[side]?.supportsUpdate != true -> "This boot needs one update from the PC first."
         recordingActive() -> "Finish the run, drill or recording first."
-        transfers.isNotEmpty() || recoveryPaused || (store.hasPendingRecovery() && captures[side] != null) -> "Recover the sensor recording first."
+        UpdateRecoveryRule.blocks(transfers.isNotEmpty(), recoveryPaused, store.hasPendingRecovery(), captures[side] != null) ->
+            "Recover the sensor recording first."
         bootUpdater.busy -> "An update is already running."
         else -> null
     }
