@@ -26,6 +26,8 @@ class FirmwareSender(
     private var rewinds = 0
     private var idles = 0
     private var endSent = false
+    private var dropped = false      // the link went after `end`, so the next report is from after the restart
+    private var noSensor = false
 
     fun start() {
         state = SendState.SENDING
@@ -67,15 +69,17 @@ class FirmwareSender(
         if (acked >= image.size) end() else window()
     }
 
-    /** Boot details read while it is streaming, after a restart. What the boot says it runs outranks what
-     *  this side concluded, so a late sight of the new build also clears an earlier failure. */
-    fun onBootInfo(info: BootInfo) {
+    /** Boot details read after a restart. What the boot says it runs outranks what this side concluded, so a late
+     *  sight of the new build also clears an earlier failure. Only a boot whose sensor is streaming is confirmed. */
+    fun onBootInfo(info: BootInfo, sensorStreaming: Boolean = true) {
         val restarted = state == SendState.REBOOTING || state == SendState.CONFIRMING
         if (!restarted && state != SendState.FAILED) return
         if (info.buildNumber != buildNumber) {
-            if (restarted) fail("The boot went back to the previous version.")
+            if (restarted && (sensorStreaming || dropped)) fail("The boot went back to the previous version.")
             return
         }
+        noSensor = info.onTrial && !sensorStreaming
+        if (noSensor) return
         error = null
         if (info.onTrial) { state = SendState.CONFIRMING; transport.control(UpdateProtocol.confirm()) }
         else state = SendState.DONE
@@ -84,10 +88,16 @@ class FirmwareSender(
     /** A drop ends a transfer (the boot abandons it too). Once `end` has gone the boot may be restarting, so
      *  only what it says after reconnecting can tell. */
     fun onDisconnected() {
+        if (endSent) dropped = true
         if (state == SendState.SENDING && endSent) state = SendState.REBOOTING
         else if (state == SendState.SENDING) fail("Bluetooth dropped. The boot keeps its old version. Try again.")
         else if (state == SendState.CONFIRMING) state = SendState.REBOOTING   // confirm again after reconnecting
     }
+
+    /** The restart and confirmation have taken too long. */
+    fun timeOut() = fail(
+        if (noSensor) "The boot runs the new version but has no sensor readings, so it cannot be confirmed. Check the sensor."
+        else "The boot has not come back yet. Leave it switched on: it returns to the old version by itself.")
 
     fun fail(message: String) {
         // With the link up the boot would otherwise stay in update mode, refusing to record.

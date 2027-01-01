@@ -123,4 +123,38 @@ class FirmwareSenderTest {
     }
 
     private fun rebooting() { begun(); sender.onAck(UpdateAck(0x90, 0, 1000)); sender.onAck(UpdateAck(0x82, 0, 1000)) }
+
+    // A boot with no sensor readings never counts as streaming.
+
+    @Test fun anAcceptedNewBuildIsDoneEvenWithNoSensor() {
+        rebooting()
+        sender.onBootInfo(info(42, false), sensorStreaming = false)
+        assertEquals(SendState.DONE, sender.state)
+    }
+
+    @Test fun aLaterReportClearsTheNotComeBackErrorWithNoSensor() {
+        rebooting()
+        sender.timeOut()
+        sender.onBootInfo(info(42, false), sensorStreaming = false)
+        assertEquals(SendState.DONE, sender.state)
+        assertNull(sender.error)
+    }
+
+    @Test fun aTrialWithNoSensorIsNotConfirmedAndSaysWhy() {
+        rebooting()
+        control.clear()
+        sender.onBootInfo(info(42, true), sensorStreaming = false)
+        assertTrue(control.isEmpty())
+        sender.timeOut()
+        assertTrue(sender.error!!, sender.error!!.contains("no sensor readings"))
+    }
+
+    @Test fun oldBuildWithNoSensorCountsOnlyOnceTheLinkHasDropped() {
+        rebooting()
+        sender.onBootInfo(info(41, false), sensorStreaming = false)
+        assertEquals(SendState.REBOOTING, sender.state)
+        sender.onDisconnected()
+        sender.onBootInfo(info(41, false), sensorStreaming = false)
+        assertTrue(sender.error!!.contains("went back"))
+    }
 }

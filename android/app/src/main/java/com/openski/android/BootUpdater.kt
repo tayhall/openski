@@ -68,9 +68,9 @@ class BootUpdater(
     /** A boot is only confirmed once it is both back and reading its sensor. */
     private fun deliver(side: String) {
         val info = infos[side] ?: return
+        val sender = senders[side]
+        sender?.onBootInfo(info, side in streaming)
         if (side in streaming) {
-            val sender = senders[side]
-            sender?.onBootInfo(info)
             // Whatever this app remembers, a boot on trial that is streaming gets confirmed. A refusal (it has not
             // run long enough) is retried each time the details are read again.
             if (info.onTrial && sender?.state != SendState.CONFIRMING) client(side)?.writeUpdateControl(UpdateProtocol.confirm())
@@ -86,7 +86,7 @@ class BootUpdater(
                     if (now - (heard[side] ?: now) >= TICK_MS) sender.onIdle()
                 } else if (sender.state == SendState.REBOOTING || sender.state == SendState.CONFIRMING) {
                     if (now - restartingSince.getOrPut(side) { now } >= RESTART_LIMIT_MS)
-                        sender.fail("The boot has not come back yet. Leave it switched on: it returns to the old version by itself.")
+                        sender.timeOut()
                 }
             }
             // Details are read again while a boot is restarting or on trial.
