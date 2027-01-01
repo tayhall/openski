@@ -64,7 +64,9 @@ class UpdatesActivity : Activity() {
             bootText[side] = text; bootButton[side] = button
             add(text, 24); add(button)
         }
-        setContentView(ScrollView(this).apply { addView(column) })
+        val screen = Snow.screen(this, ScrollView(this).apply { addView(column) })
+        SkiUi.applyInsets(screen)
+        setContentView(screen)
         release = releases.stored()
     }
 

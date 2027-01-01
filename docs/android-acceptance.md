@@ -279,3 +279,7 @@ Needs a published release and a boot flashed once from the PC. Nothing here has 
 - [ ] A build that crashes at start rolls back and the screen says so.
 - [ ] App closed during the restart: reopening it within 5 minutes confirms the new build.
 - [ ] "Install app Build N" installs over the current app and keeps saved sessions.
+
+## Boots tab (needs real boots)
+
+With both boots on: each shows connected, its mode, zeroed state and build; a boot with no sensor readings says so in setup mode. Zero, Ski mode and Setup mode each change the status within a few seconds and tick the matching button. Copy recordings off boots reports what is left to copy, or that nothing is. Searching while both are connected says a search does not list them.

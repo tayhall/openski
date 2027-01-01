@@ -49,7 +49,7 @@ class BootSetupActivity : Activity() {
     private val found = mutableSetOf<String>()
     private var picker: AlertDialog? = null
     private val store by lazy { ProgressStore(this) }
-    private val stopScanTask = Runnable { stopScan(); notice.text = if (found.isEmpty()) "No sensors found. Keep them powered and nearby, then search again." else "Choose a sensor and assign it to a boot." }
+    private val stopScanTask = Runnable { stopScan(); notice.text = if (found.isEmpty()) BootsHub.noneFound(service?.connectedSides()?.size ?: 0) else "Choose a sensor and assign it to a boot." }
     private val refresh = object : Runnable {
         override fun run() {
             if (!visible) return
@@ -109,15 +109,15 @@ class BootSetupActivity : Activity() {
                     picker = MountingPicker.show(this, store, side, onCancel = { picker = null },
                         canSave = { service?.canConfigureMounting() == true }, onDone = { picker = null })
             }
-            zeroButtons[side] = action("$name: set neutral zero") {
+            zeroButtons[side] = action("$name: zero") {
                 AlertDialog.Builder(this).setTitle("Stand upright and hold still")
-                    .setMessage("Keep the boot still while its sensor captures neutral. Watch the status for confirmation.")
-                    .setPositiveButton("Set neutral") { _, _ -> notice.text = if (service?.zeroSensor(side) == true) "Neutral requested. Wait for the boot to confirm." else "Neutral could not be requested. Finish active capture/recovery and reconnect first." }
+                    .setMessage("Keep the boot still while its sensor zeroes. Watch the status for confirmation.")
+                    .setPositiveButton("Zero") { _, _ -> notice.text = if (service?.zeroSensor(side) == true) "Zero sent. Wait for the boot to confirm." else "Zero could not be sent. Finish any recording or copy and reconnect first." }
                     .setNegativeButton("Cancel", null).show()
             }
-            modeButtons[side] = action("$name: return to Training", parent = advanced.body) {
-                notice.text = if (service?.setSensorMode(side, false) == true) "Training requested. Waiting for the boot's reported mode."
-                    else "Finish capture and recovery, then reconnect before changing mode."
+            modeButtons[side] = action("$name: switch to Setup mode", parent = advanced.body) {
+                notice.text = if (service?.setSensorMode(side, false) == true) "Setup mode requested. Waiting for the boot to confirm."
+                    else "Finish any recording or copy, then reconnect before changing mode."
             }
             forgetButtons[side] = action("$name: forget assignment", parent = advanced.body) {
                 AlertDialog.Builder(this).setTitle("Forget $name boot?")
@@ -127,7 +127,7 @@ class BootSetupActivity : Activity() {
             }
         }
         action("Swap left and right assignments", parent = advanced.body) { notice.text = if (service?.swapSensors() == true) "Assignments swapped. Connect saved boots to reconnect." else "Assignments are protected while capture or recovery is pending." }
-        recoverButton = action("Recover saved recordings / retry") { permittedAction("recover") }
+        recoverButton = action("Copy recordings off boots") { permittedAction("recover") }
         recoverButton.isEnabled = false
         returnButton = action("Return to active practice or recording") { returnToCapture() }
         action("Coaching and test sounds") { startActivity(Intent(this, CoachingActivity::class.java).reuseIfOpen()) }
@@ -136,7 +136,7 @@ class BootSetupActivity : Activity() {
         action("App permissions", parent = advanced.body) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) }
         action("Review/export recordings and advanced tools", parent = advanced.body) { startActivity(Intent(this, MainActivity::class.java)) }
         column.addView(advanced, Snow.fullWidth(0, this, 12))
-        text("Recovery keeps the sensor copy until the phone copy passes validation. Returning to Training is available after recovery; the displayed mode changes only when the boot reports it.", Snow.Type.CAPTION)
+        text("The boot keeps its copy until the phone copy has been checked. Setup mode is available after copying; the mode shown changes only when the boot reports it.", Snow.Type.CAPTION)
         val layout = PhaseLayout(this)
         layout.content(column, true)
         layout.controls(listOf(PhaseLayout.Action("done", "Done", Snow.ButtonKind.SECONDARY) { finish() }))
@@ -168,15 +168,15 @@ class BootSetupActivity : Activity() {
         recoverButton.isEnabled = !snapshot.captureActive && snapshot.recovery.items.any { it.canRetry }
         recoverButton.visibility = if (snapshot.recovery.items.any { it.canRetry }) View.VISIBLE else View.GONE
         connectButton.visibility = if (snapshot.boots.any { it.address != null }) View.VISIBLE else View.GONE
-        issues.text = if (snapshot.readiness.issues.isEmpty()) "Ready for a run. Neutral zero is captured when you start."
+        issues.text = if (snapshot.readiness.issues.isEmpty()) "Ready for a run. The boots are zeroed when you start."
             else snapshot.readiness.issues.joinToString("\n") { it.message }
         recovery.text = if (snapshot.recovery.items.isEmpty()) "No sensor recovery is pending."
             else snapshot.recovery.items.joinToString("\n\n") { "${it.label()}${if (it.detail.isBlank()) "" else "\n${it.detail}"}" }
         snapshot.boots.forEach { b ->
             bootLabels[b.side]?.text = "${b.address?.let { "Assigned sensor · ${it.takeLast(5)}" } ?: "No sensor assigned"}\n" +
                 "${if (b.connected) "Live connection ready" else "Not connected"}\nMounting: ${b.mounting ?: "not set"}\n" +
-                "Reported mode: ${when (b.onSnow) { true -> "On snow"; false -> "Training"; null -> "unknown" }}\n" +
-                "Neutral zero: ${if (b.zeroed) "confirmed" else "not confirmed"}${b.battery?.let { "\nBattery: $it%" } ?: ""}"
+                "Mode: ${when (b.onSnow) { true -> "Ski"; false -> "Setup"; null -> "unknown" }}\n" +
+                "Zeroed: ${if (b.zeroed) "yes" else "not yet"}${b.battery?.let { "\nBattery: $it%" } ?: ""}"
             mountingButtons[b.side]?.isEnabled = b.address != null && !snapshot.captureActive
             zeroButtons[b.side]?.isEnabled = b.connected && !snapshot.captureActive && !snapshot.recovery.pending
             modeButtons[b.side]?.isEnabled = b.connected && b.onSnow != false && !snapshot.captureActive && !snapshot.recovery.pending
@@ -210,7 +210,7 @@ class BootSetupActivity : Activity() {
         runCatching {
             when (action) {
                 "scan" -> scan()
-                "recover" -> { connected.recoverFlash(); notice.text = "Recovery requested. Keep sensors powered and nearby; progress appears above." }
+                "recover" -> { connected.recoverFlash(); notice.text = "Copying requested. Keep the boots powered and nearby; progress appears above." }
                 else -> { connected.resumeSavedConnections(); notice.text = "Reconnecting saved sensors…" }
             }
         }.onFailure { notice.text = "Could not start. Check Bluetooth, permissions and phone storage, then retry." }

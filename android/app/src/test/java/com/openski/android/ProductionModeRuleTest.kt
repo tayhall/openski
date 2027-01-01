@@ -23,7 +23,7 @@ class ProductionModeRuleTest {
         val reason = ProductionModeRule.recordingBlockedReason(listOf("R"))!!
         assertTrue(reason.contains("right", ignoreCase = true))
         assertFalse(reason.contains("left", ignoreCase = true))
-        assertTrue(reason.contains("diagnostics", ignoreCase = true))
+        assertTrue(reason.contains("Setup mode"))
     }
 
     @Test fun recordingNamesBothBootsInStableOrder() {

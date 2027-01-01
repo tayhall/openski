@@ -273,7 +273,7 @@ class BenchActivity : Activity(), SensorSessionService.Listener {
         add(liveView!!, 14)
         progressView = text(if (busy) "Capturing…" else message, 13f, if (message.startsWith("Captured") || message.startsWith("Flat")) SkiUi.ACCENT else SkiUi.DANGER)
         add(progressView!!, 8)
-        if (activeSide() == null && !busy) add(SkiUi.button(this, "Open Geek mode to connect a boot") {
+        if (activeSide() == null && !busy) add(SkiUi.button(this, "Open the raw data screen to connect a boot") {
             startActivity(Intent(this, MainActivity::class.java))
         }, 8)
 

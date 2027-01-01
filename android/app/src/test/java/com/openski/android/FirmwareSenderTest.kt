@@ -35,7 +35,7 @@ class FirmwareSenderTest {
     }
 
     @Test fun refusalsArePlainSentences() {
-        for ((code, words) in listOf(1 to "recording", 2 to "Recover the recording on this boot first", 3 to "Charge the boot", 6 to "not signed", 9 to "newer")) {
+        for ((code, words) in listOf(1 to "recording", 2 to "Copy the recording off this boot first", 3 to "Charge the boot", 6 to "not signed", 9 to "newer")) {
             val s = FirmwareSender(image, ByteArray(70), 42, 10, object : UpdateTransport {
                 override fun control(bytes: ByteArray) {}
                 override fun data(bytes: ByteArray) {}

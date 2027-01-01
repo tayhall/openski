@@ -478,6 +478,6 @@ class RunController(
         /** Give up waiting for the boots' data after this long; the recovery carries on in the service. */
         const val SAVE_TIMEOUT_MS = 30 * 60_000L
         const val FAILED_MESSAGE = "Saving did not finish. The boots keep their data and stay in on-snow mode; open preparation and retry recovery."
-        const val LATER_MESSAGE = "Saving carries on in the background. Check the logbook, then switch the boots back to Training when it has finished."
+        const val LATER_MESSAGE = "Saving carries on in the background. Check the logbook, then switch the boots back to Setup mode when it has finished."
     }
 }

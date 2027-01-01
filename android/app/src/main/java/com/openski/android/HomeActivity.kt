@@ -30,6 +30,19 @@ class HomeActivity : Activity() {
     private var onboardingStep = 0
     private var pickedGoal: Goal? = null
     private var pickedExperience: Experience? = null
+    private var sensors: SensorSessionService? = null
+    private var bound = false
+    private var loadingBoots = false
+    private var snapshot: PreparationSnapshot? = null
+    private var copyRequested = 0L
+    private var notice = ""
+    private var hubNotice: TextView? = null
+    private val hubHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val bootLines = mutableMapOf<String, TextView>()
+    private var connectButton: android.widget.Button? = null
+    private var zeroButton: android.widget.Button? = null
+    private var skiButton: android.widget.Button? = null
+    private var setupButton: android.widget.Button? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -177,7 +190,7 @@ class HomeActivity : Activity() {
     private fun t(text: String, type: Snow.Type = Snow.Type.BODY, tint: Int = Snow.INK) = Snow.text(this, text, type, tint)
     private fun openDrill(drill: Drill) = startActivity(Intent(this, DrillActivity::class.java).putExtra("drill", drill.id))
     private fun openBoots() = startActivity(Intent(this, BootSetupActivity::class.java).reuseIfOpen())
-    private fun openGeek() = startActivity(Intent(this, MainActivity::class.java))
+    private fun openRaw(page: Int) = startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, page))
     private fun openBench() = startActivity(Intent(this, BenchActivity::class.java))
 
     // Onboarding ----------------------------------------------------------------------------------------
@@ -362,7 +375,7 @@ class HomeActivity : Activity() {
         boots.addView(t(if (paired.isEmpty()) "Practising with demo boots" else "Boots paired", Snow.Type.TITLE))
         boots.add(t(if (paired.isEmpty()) "Pair your real sensors to score your own rolls."
             else "Start a drill and choose \"Start with my boots\".", Snow.Type.BODY, Snow.INK_SOFT), top = 4)
-        boots.add(Snow.button(this@HomeActivity, if (paired.isEmpty()) "Set up boots" else "Boots and Geek mode", Snow.ButtonKind.SECONDARY) {
+        boots.add(Snow.button(this@HomeActivity, if (paired.isEmpty()) "Set up boots" else "Open your boots", Snow.ButtonKind.SECONDARY) {
             if (paired.isEmpty()) openBoots() else { tab = 3; render() }
         }, top = 12)
         add(boots)
@@ -489,6 +502,12 @@ class HomeActivity : Activity() {
         add(scores, bottom = 20)
         val recent = practiceAttempts.filter { it.demo == demoProgress }.sortedByDescending { it.timeMs }.take(5)
         add(t(if (demoProgress) "Recent demos" else "Recent practice", Snow.Type.DISPLAY), bottom = 10)
+        add(t("Your plan", Snow.Type.DISPLAY), bottom = 8)
+        add(t("Goal: ${store.goal?.title ?: "not set"}\nStarting piste: ${store.experience.startsOn.title}", Snow.Type.BODY), bottom = 12)
+        add(Snow.button(this@HomeActivity, "Change goal", Snow.ButtonKind.SECONDARY) {
+            pickedGoal = store.goal; pickedExperience = store.experience; onboardingStep = 0
+            store.goal = null; render()
+        }, bottom = 20)
         if (recent.isEmpty()) add(t("Finish a drill and it will show up here.", Snow.Type.BODY, Snow.INK_SOFT))
         recent.forEach { attempt ->
             val drillTitle = Programme.drill(attempt.drillId)?.title ?: attempt.drillId
@@ -504,53 +523,147 @@ class HomeActivity : Activity() {
     }
 
     private fun boots() = page {
-        val paired = pairedBoots()
-        val prefs = getSharedPreferences(SensorSessionService.PREFS, MODE_PRIVATE)
-        add(t("Your boots", Snow.Type.HERO), bottom = 8)
-        add(t(if (paired.isEmpty()) "No sensors paired yet. Drills run on demo boots until you pair them." else "Drills follow whichever paired boot is streaming.", Snow.Type.BODY, Snow.INK_SOFT), bottom = 16)
+        add(t("Your boots", Snow.Type.HERO), bottom = 12)
         val status = Snow.card(this@HomeActivity, 18)
-        listOf("L" to "Left boot", "R" to "Right boot").forEachIndexed { index, (side, name) ->
-            val address = prefs.getString("sensor_$side", null)
-            status.add(t(name, Snow.Type.TITLE), top = if (index == 0) 0 else 16)
-            status.add(t(if (address == null) "Not paired" else "Sensor ${address.replace(":", "").takeLast(4)}", Snow.Type.BODY, Snow.INK_SOFT), top = 2)
-            if (address != null) {
-                status.add(t("Mounting: ${store.mounting(side)?.label(store.landmarks()) ?: "not set yet"}", Snow.Type.BODY, Snow.INK_SOFT), top = 2)
-                status.add(Snow.button(this@HomeActivity, "Set mounting", Snow.ButtonKind.QUIET) {
-                    startActivity(Intent(this@HomeActivity, BootSetupActivity::class.java).reuseIfOpen())
-                }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; setPadding(0, paddingTop, paddingRight, paddingBottom) })
-            }
+        SIDES.forEachIndexed { index, (side, name) ->
+            status.add(t(name, Snow.Type.TITLE), top = if (index == 0) 0 else 14)
+            val line = t("Checking…", Snow.Type.BODY, Snow.INK_SOFT)
+            bootLines[side] = line
+            status.add(line, top = 2)
         }
         add(status, bottom = 12)
-        add(Snow.button(this@HomeActivity, if (paired.isEmpty()) "Set up boots" else "Prepare boots and recover recordings", if (paired.isEmpty()) Snow.ButtonKind.PRIMARY else Snow.ButtonKind.SECONDARY) {
-            startActivity(Intent(this@HomeActivity, BootSetupActivity::class.java).reuseIfOpen())
-        }, bottom = 10)
-        add(Snow.button(this@HomeActivity, "App and boot updates", Snow.ButtonKind.SECONDARY) {
-            startActivity(Intent(this@HomeActivity, UpdatesActivity::class.java).reuseIfOpen())
-        }, bottom = 28)
+        connectButton = Snow.button(this@HomeActivity, "Connect boots") { connectBoots() }
+        add(connectButton!!, bottom = 10)
+        zeroButton = Snow.button(this@HomeActivity, "Zero (stand still)", Snow.ButtonKind.SECONDARY) {
+            command("Zero") { service, side -> service.zeroSensor(side) }
+        }
+        add(zeroButton!!, bottom = 10)
+        skiButton = Snow.button(this@HomeActivity, "Ski mode (battery)", Snow.ButtonKind.SECONDARY) {
+            val blocked = sensors?.productionBlockedReason()
+            if (blocked != null) say(blocked) else command("Ski mode") { service, side -> service.setSensorMode(side, true) }
+        }
+        add(skiButton!!, bottom = 10)
+        setupButton = Snow.button(this@HomeActivity, "Setup mode (Wi-Fi)", Snow.ButtonKind.SECONDARY) {
+            command("Setup mode") { service, side -> service.setSensorMode(side, false) }
+        }
+        add(setupButton!!, bottom = 10)
+        add(Snow.button(this@HomeActivity, "Copy recordings off boots", Snow.ButtonKind.SECONDARY) { copyRecordings() }, bottom = 10)
+        hubNotice = t(notice, Snow.Type.STRONG)
+        hubNotice?.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        add(hubNotice!!, bottom = 24)
 
-        add(t("Coaching", Snow.Type.DISPLAY), bottom = 6)
-        val coaching = Snow.card(this@HomeActivity, 18)
-        coaching.add(t("Metronome and turn chirps", Snow.Type.TITLE))
-        coaching.add(t("Audio cues for pace and depth, for skiing with the phone in a pocket. Needs earbuds or a helmet speaker.", Snow.Type.BODY, Snow.INK_SOFT), top = 6)
-        coaching.add(Snow.button(this@HomeActivity, "Open coaching", Snow.ButtonKind.SECONDARY) {
-            startActivity(Intent(this@HomeActivity, CoachingActivity::class.java).reuseIfOpen())
-        }, top = 14)
-        add(coaching, bottom = 28)
-
-        add(t("Geek mode", Snow.Type.DISPLAY), bottom = 6)
-        val geek = Snow.card(this@HomeActivity, 18, Snow.INK)
-        geek.addView(t("Raw telemetry and the logbook", Snow.Type.TITLE, Snow.SNOW))
-        geek.add(t("Live acceleration, gyro and orientation, the dry-ski test lab, flash recovery, and every saved session with replay, analysis and export.", Snow.Type.BODY, Snow.GLACIER), top = 6)
-        geek.add(Snow.button(this@HomeActivity, "Open Geek mode", Snow.ButtonKind.SECONDARY) { openGeek() }, top = 14)
-        geek.add(Snow.button(this@HomeActivity, "Bench tools for a loose board", Snow.ButtonKind.SECONDARY) { openBench() }, top = 10)
-        add(geek, bottom = 28)
-
-        add(t("Your plan", Snow.Type.DISPLAY), bottom = 8)
-        add(t("Goal: ${store.goal?.title ?: "not set"}\nStarting piste: ${store.experience.startsOn.title}", Snow.Type.BODY), bottom = 12)
-        add(Snow.button(this@HomeActivity, "Change goal", Snow.ButtonKind.SECONDARY) {
-            pickedGoal = store.goal; pickedExperience = store.experience; onboardingStep = 0
-            store.goal = null; render()
-        })
-        add(t("Drills use dry-ski boot roll. Carving and turn shape on snow are not measured yet.", Snow.Type.CAPTION, Snow.INK_SOFT), top = 20)
+        add(t("Tools", Snow.Type.DISPLAY), bottom = 10)
+        fun tool(label: String, open: () -> Unit) =
+            add(Snow.button(this@HomeActivity, label, Snow.ButtonKind.SECONDARY, open), bottom = 10)
+        tool("Pair boots and set mounting") { openBoots() }
+        tool("App and boot updates") { startActivity(Intent(this@HomeActivity, UpdatesActivity::class.java).reuseIfOpen()) }
+        tool("Record raw data and sessions") { openRaw(0) }
+        tool("Test lab") { openRaw(2) }
+        tool("Bench tools for a loose board") { openBench() }
+        tool("Coaching and sounds") { startActivity(Intent(this@HomeActivity, CoachingActivity::class.java).reuseIfOpen()) }
+        add(t("Zero reads the boot's lean against how you are standing. Drills use dry-ski boot roll; carving and turn shape on snow are not measured yet.", Snow.Type.CAPTION, Snow.INK_SOFT), top = 10)
+        renderHub()
     }
+
+    // Boot controls -------------------------------------------------------------------------------------
+
+    private fun bluetoothAllowed() = checkSelfPermission(if (Build.VERSION.SDK_INT >= 31) android.Manifest.permission.BLUETOOTH_CONNECT
+        else android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun say(text: String) { notice = text; hubNotice?.text = text }
+
+    private fun connectBoots() {
+        val service = sensors
+        if (pairedBoots().isEmpty() || !bluetoothAllowed()) { openBoots(); return }
+        if (service == null) { say("Starting up. Tap Connect again."); return }
+        runCatching { service.resumeSavedConnections() }
+            .onSuccess { say("Connecting. Keep the boots switched on and close.") }
+            .onFailure { say("Could not connect. Check Bluetooth is on.") }
+    }
+
+    private fun command(name: String, action: (SensorSessionService, String) -> Boolean) {
+        val service = sensors
+        val sides = service?.connectedSides().orEmpty()
+        if (service == null || sides.isEmpty()) { say("Connect a boot first."); return }
+        val failed = sides.filterNot { action(service, it) }
+        say(if (failed.isEmpty()) "$name sent. The boot status above changes when it confirms."
+            else "$name could not be sent. Finish any recording or copy, then try again.")
+    }
+
+    private fun copyRecordings() {
+        val service = sensors ?: run { say("Starting up. Try again."); return }
+        if (service.connectedSides().isEmpty()) { say("Connect a boot first."); return }
+        say("Checking the boots for recordings…")
+        runCatching { service.recoverFlash() }.onFailure { say("Could not start copying. Check Bluetooth and phone storage.") }
+        copyRequested = android.os.SystemClock.elapsedRealtime()
+    }
+
+    private fun renderHub() {
+        val service = sensors
+        val boots = SIDES.map { (side, _) ->
+            val known = snapshot?.boots?.firstOrNull { it.side == side }
+            HubBoot(side, side in pairedBoots(), known?.connected == true, known?.onSnow, known?.zeroed == true,
+                service?.bootInfo(side)?.buildNumber, service?.isSilent(side) == true)
+        }
+        boots.forEach { bootLines[it.side]?.text = BootsHub.line(it) }
+        val view = BootsHub.controls(boots)
+        connectButton?.visibility = if (view.connect == null) View.GONE else View.VISIBLE
+        connectButton?.text = view.connect ?: ""
+        listOf(zeroButton, skiButton, setupButton).forEach { it?.isEnabled = view.anyConnected }
+        mark(zeroButton, view.zeroed, "✓ Zeroed · tap to zero again", "Zero (stand still)")
+        mark(skiButton, view.skiOn, "✓ Ski mode is on", "Ski mode (battery)")
+        mark(setupButton, view.setupOn, "✓ Setup mode is on", "Setup mode (Wi-Fi)")
+        val report = snapshot?.recovery
+        if (copyRequested != 0L && report != null && android.os.SystemClock.elapsedRealtime() - copyRequested > 3000) {
+            val waiting = report.items.filter { it.pending }
+            say(if (waiting.isEmpty()) "Nothing left to copy off the boots." else waiting.joinToString("\n") { it.label() })
+            if (waiting.isEmpty()) copyRequested = 0L
+        }
+    }
+
+    private fun mark(button: android.widget.Button?, on: Boolean, onText: String, offText: String) {
+        button ?: return
+        val text = if (on) onText else offText
+        if (button.text.toString() == text) return
+        button.text = text
+        button.isSelected = on
+    }
+
+    private val refreshHub = object : Runnable {
+        override fun run() {
+            val service = sensors
+            if (tab == 3 && service != null && !loadingBoots) {
+                loadingBoots = true
+                service.loadPreparation { result ->
+                    loadingBoots = false
+                    result.onSuccess { snapshot = it; if (tab == 3 && !isDestroyed) renderHub() }
+                }
+            }
+            hubHandler.postDelayed(this, 1000)
+        }
+    }
+
+    private val hubConnection = object : android.content.ServiceConnection {
+        override fun onServiceConnected(name: android.content.ComponentName?, binder: android.os.IBinder?) {
+            sensors = (binder as? SensorSessionService.LocalBinder)?.service
+            if (tab == 3 && pairedBoots().isNotEmpty() && bluetoothAllowed()) sensors?.connectForUpdates()
+        }
+        override fun onServiceDisconnected(name: android.content.ComponentName?) { sensors = null; loadingBoots = false }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        loadingBoots = false
+        bound = bindService(Intent(this, SensorSessionService::class.java), hubConnection, BIND_AUTO_CREATE)
+        hubHandler.post(refreshHub)
+    }
+
+    override fun onStop() {
+        hubHandler.removeCallbacks(refreshHub)
+        if (bound) { unbindService(hubConnection); bound = false }
+        sensors = null
+        super.onStop()
+    }
+
+    private companion object { val SIDES = listOf("L" to "Left boot", "R" to "Right boot") }
 }

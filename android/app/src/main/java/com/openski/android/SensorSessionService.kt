@@ -1000,7 +1000,7 @@ class SensorSessionService : Service() {
             recorderStates[side]?.dropped ?: capture.dropped, message)
         invalidate(side)
         clients.remove(side)?.disconnect()
-        reportStatus(side, if (attempts >= 3) "$message · tap Recover sensor flash to retry" else message)
+        reportStatus(side, if (attempts >= 3) "$message · tap Copy recordings off boots to retry" else message)
         // Restore the live link even if automatic recovery has reached its retry limit.
         scheduleReconnect(side)
         settleForeground()
@@ -1258,12 +1258,14 @@ class SensorSessionService : Service() {
         clients[side]?.supportsUpdate != true -> "This boot needs one update from the PC first."
         recordingActive() -> "Finish the run, drill or recording first."
         UpdateRecoveryRule.blocks(transfers.isNotEmpty(), recoveryPaused, store.hasPendingRecovery(), captures[side] != null) ->
-            "Recover the sensor recording first."
+            "Copy the recordings off the boots first."
         bootUpdater.busy -> "An update is already running."
         else -> null
     }
     fun startUpdate(side: String, image: ByteArray, signature: ByteArray, buildNumber: Long): String? =
         updateBlocker(side) ?: run { bootUpdater.start(side, image, signature, buildNumber); null }
+    /** Connected but sending no live samples. Only meaningful in setup mode, where the raw stream is on. */
+    fun isSilent(side: String): Boolean = sensorStatuses[side] == "No live samples for 3 seconds"
     fun connectedSides(): List<String> = clients.filterValues { it.isReady }.keys.sorted()
     fun canConfigureMounting(): Boolean = !recordingActive() && !coachState.running
 

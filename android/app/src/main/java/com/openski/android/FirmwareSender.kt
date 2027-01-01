@@ -118,7 +118,7 @@ class FirmwareSender(
 
     private fun reason(code: Int) = when (code) {
         1 -> "This boot is recording. Stop first."
-        2 -> "Recover the recording on this boot first."
+        2 -> "Copy the recording off this boot first."
         3 -> "Charge the boot first."
         4 -> "The download looks damaged. Download it again."
         6 -> "This update was not signed for this boot."

@@ -120,7 +120,7 @@ class RunActivity : Activity() {
         return when {
             modes.isEmpty() || modes.any { it == null } -> "Unknown"
             modes.all { it == true } -> "On snow"
-            modes.all { it == false } -> "Training"
+            modes.all { it == false } -> "Setup"
             else -> "Mixed"
         }
     }
@@ -246,7 +246,7 @@ class RunActivity : Activity() {
                 PreparationAction.STORAGE -> "Manage phone storage"
                 PreparationAction.RETURN_TO_CAPTURE -> "Return to active capture"
                 PreparationAction.MOUNTING -> "Set mounting${issue.side?.let { " · ${name(it)} boot" } ?: ""}"
-                PreparationAction.ZERO -> "Prepare neutral zero"
+                PreparationAction.ZERO -> "Zero the boots"
             }
             column.add(Snow.button(this, label, Snow.ButtonKind.SECONDARY) {
                 startActivity(when (issue.action) {

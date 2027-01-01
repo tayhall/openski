@@ -62,13 +62,8 @@ class MainActivity : Activity() {
     private lateinit var liveOrientationLabel: TextView
     private lateinit var testFeedback: TextView
     private lateinit var skiStatus: TextView
-    private lateinit var skiCommand: TextView
     private val skiEventText = mutableMapOf<String, String>()
     private val skiStateText = mutableMapOf<String, String>()
-    private val bootReports = mutableMapOf<String, BootReport>()
-    private lateinit var zeroButton: Button
-    private lateinit var productionButton: Button
-    private lateinit var diagnosticsButton: Button
     private val headingTurnText = mutableMapOf<String, String>()
     private val magnetometerText = mutableMapOf<String, String>()
     private val liveOrientation=mutableMapOf<String,BootRoll>()
@@ -106,7 +101,6 @@ class MainActivity : Activity() {
                 if (side == "L") latestLeft = null else latestRight = null
                 (if (side == "L") leftPanel else rightPanel).clearReadings()
             }
-            if (message.contains("Disconnected", true)) { bootReports.remove(side); renderBootButtons() }
             if (activeSessionId != null && (message.contains("Disconnected") || message.contains("reconnect", true))) {
                 recordingStatus.text = "$side boot $message"
             }
@@ -130,11 +124,10 @@ class MainActivity : Activity() {
             renderSki()
         }
         override fun onSkiState(side: String, state: SkiState) = runOnUiThread {
-            skiStateText[side] = "${if (state.production) "production" else "diagnostics"} · " +
+            skiStateText[side] = "${if (state.production) "ski mode" else "setup mode"} · " +
                 "${if (state.zeroed) "zeroed" else "not zeroed"} · roll " +
                 "${"%.0f".format(java.util.Locale.US, state.rollDegrees)}° pitch " +
                 "${"%.0f".format(java.util.Locale.US, state.pitchDegrees)}°"
-            bootReports[side] = BootReport(state.production, state.zeroed)
             renderSki()
         }
         override fun onHeadingTurn(side: String, turn: HeadingTurnFrame) = runOnUiThread {
@@ -174,7 +167,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingTestSession=savedInstanceState?.getBoolean("pending_test_session") ?: false
-        selectedTab=savedInstanceState?.getInt("selected_tab") ?: 0
+        selectedTab=savedInstanceState?.getInt("selected_tab") ?: intent.getIntExtra(EXTRA_TAB, 0)
         SkiUi.configureWindow(this)
         sessionStore = LocalSessionStore(this)
         buildScreen()
@@ -203,7 +196,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(14))
         }
-        identity.addView(label(if(compact) "OPENSKI · GEEK MODE" else "GEEK MODE", if(compact) 16f else 12f, ACCENT, true))
+        identity.addView(label(if(compact) "OPENSKI · RAW DATA" else "RAW DATA", if(compact) 16f else 12f, ACCENT, true))
         if(!compact) {
             identity.addView(label("Sensors and raw data.", 28f, WHITE, true).apply { setPadding(0, dp(4), 0, dp(4)) })
             identity.addView(label("Live telemetry, test lab, flash recovery and every saved session.", 14f, SUBTLE))
@@ -273,8 +266,13 @@ class MainActivity : Activity() {
         setup.addView(emptyDevices, bottomMargin(dp(12)))
         devicesLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         setup.addView(devicesLayout)
-        setup.addView(SkiUi.button(this, "Recover sensor flash") {
-            sensorService?.recoverFlash() ?: run { recordingStatus.text = "Wait for the sensor service to connect" }
+        setup.addView(SkiUi.button(this, "Copy recordings off boots") {
+            val service = sensorService
+            recordingStatus.text = when {
+                service == null -> "Wait for the sensor service to connect"
+                service.connectedSides().isEmpty() -> "Connect a boot first."
+                else -> { service.recoverFlash(); "Checking the boots for recordings…" }
+            }
         })
         setup.addView(label("Keep sensors powered on until recovery finishes.", 12f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
         record.addView(disclosure("Sensor setup & recovery", setup, true), bottomMargin(dp(16)))
@@ -333,26 +331,10 @@ class MainActivity : Activity() {
         }
         lab.addView(testCard, bottomMargin(dp(16)))
         val bootCard = SkiUi.card(this)
-        bootCard.addView(label("Boot sensors · experimental", 22f, WHITE, true))
-        bootCard.addView(label("Stand upright in your ski stance, then zero. Production mode switches the boots' Wi-Fi and raw stream off to save battery; a boot always starts in diagnostics after a power cycle. Half-turn lean is cuff lean, not ski edge angle.", 14f, SUBTLE).apply {
+        bootCard.addView(label("What the boots report · experimental", 22f, WHITE, true))
+        bootCard.addView(label("Zero and the ski and setup modes are on the Boots tab. Half-turn lean is cuff lean, not ski edge angle.", 14f, SUBTLE).apply {
             setPadding(0, dp(10), 0, dp(16))
         })
-        skiCommand = label("Connect a boot to send commands.", 14f, ACCENT)
-        bootCard.addView(skiCommand, bottomMargin(dp(12)))
-        zeroButton = SkiUi.button(this, "Zero boots (stand still)") {
-            commandBoots("Zero") { service, side -> service.zeroSensor(side) }
-        }
-        bootCard.addView(zeroButton)
-        productionButton = SkiUi.button(this, "Production mode (battery)") {
-            val blocked = sensorService?.productionBlockedReason()
-            if (blocked != null) skiCommand.text = blocked
-            else commandBoots("Production") { service, side -> service.setSensorMode(side, true) }
-        }
-        bootCard.addView(productionButton)
-        diagnosticsButton = SkiUi.button(this, "Diagnostics mode (Wi-Fi + raw)") {
-            commandBoots("Diagnostics") { service, side -> service.setSensorMode(side, false) }
-        }
-        bootCard.addView(diagnosticsButton)
         skiStatus = label("No boot turn data yet.", 13f, SUBTLE)
         bootCard.addView(skiStatus, bottomMargin(dp(4)))
         lab.addView(bootCard, bottomMargin(dp(16)))
@@ -387,34 +369,13 @@ class MainActivity : Activity() {
         selectTab(selectedTab)
     }
 
-    private fun renderBootButtons() {
-        if (!::zeroButton.isInitialized) return
-        val connected = sensorService?.connectedSides().orEmpty()
-        val view = BootButtons.of(bootReports.filterKeys { it in connected }.values.toList())
-        listOf(zeroButton to view.zero, productionButton to view.production, diagnosticsButton to view.diagnostics)
-            .forEach { (button, state) ->
-                if (button.text.toString() == state.text) return@forEach
-                button.text = state.text
-                SkiUi.styleButton(button, if (state.on) SkiUi.ButtonStyle.PRIMARY else SkiUi.ButtonStyle.SECONDARY)
-                button.isSelected = state.on
-            }
-    }
-
     private fun renderSki() {
-        renderBootButtons()
         val sides = (skiEventText.keys + skiStateText.keys + headingTurnText.keys + magnetometerText.keys).sorted()
         skiStatus.text = if (sides.isEmpty()) "No boot turn data yet." else sides.joinToString("\n") { side ->
             "$side · ${skiStateText[side] ?: "no state yet"}\n   ${skiEventText[side] ?: "no half-turn yet"}" +
                 "\n   last heading turn: ${headingTurnText[side] ?: "none yet"}" +
                 (magnetometerText[side]?.let { "\n   magnetometer: $it" } ?: "")
         }
-    }
-
-    private fun commandBoots(name: String, action: (SensorSessionService, String) -> Boolean) {
-        val service = sensorService
-        val sides = service?.connectedSides().orEmpty()
-        skiCommand.text = if (service == null || sides.isEmpty()) "Connect a boot first."
-        else "$name: " + sides.joinToString { side -> "$side ${if (action(service, side)) "sent" else "failed"}" }
     }
 
     private fun selectTab(index: Int) {
@@ -832,8 +793,8 @@ class MainActivity : Activity() {
         scanButton.text = "Search again"
         if (discovered.isEmpty()) {
             emptyDevices.visibility = View.VISIBLE
-            emptyDevices.text = "No sensors found. Move closer and try another scan."
-            scanHint.text = "No OpenSki sensors found"
+            emptyDevices.text = BootsHub.noneFound(sensorService?.connectedSides()?.size ?: 0)
+            scanHint.text = "No new sensors found"
         } else {
             emptyDevices.visibility = View.GONE
             val hasUnassigned = discovered.keys.any { it != leftAddress && it != rightAddress }
@@ -977,6 +938,7 @@ class MainActivity : Activity() {
     private fun Float.asReading(digits: Int = 2): String = String.format(Locale.US, "%.$digits" + "f", this)
 
     companion object {
+        const val EXTRA_TAB = "tab"
         private const val REQUEST_BLUETOOTH_PERMISSIONS = 41
         private const val REQUEST_VIDEO = 42
         private const val REQUEST_NOTIFICATIONS = 43

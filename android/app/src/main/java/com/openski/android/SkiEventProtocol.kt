@@ -119,7 +119,7 @@ data class HeadingTurnFrame(val sequence: Int, val startMs: Long, val durationMs
 object ProductionModeRule {
     fun blockedReason(recording: Boolean, recovering: Boolean, production: Boolean = true): String? = when {
         !production -> null
-        recording -> "Stop the recording first: production mode turns the raw stream off."
+        recording -> "Stop the recording first: ski mode turns the raw stream off."
         recovering -> "Wait for sensor flash recovery to finish first."
         else -> null
     }
@@ -132,8 +132,8 @@ object ProductionModeRule {
         if (run) return null  // a run keeps its raw data in the boots' flash, so on-snow mode is what it wants
         val names = productionSides.distinct().sorted().map { if (it == "L") "left" else "right" }
         if (names.isEmpty()) return null
-        return "The ${names.joinToString(" and ")} boot is in production mode and sends no raw stream. " +
-            "Switch it to diagnostics in Geek mode > Test lab first."
+        return "The ${names.joinToString(" and ")} boot is in ski mode and sends no raw stream. " +
+            "Switch it to Setup mode on the Boots tab first."
     }
 }
 
