@@ -22,6 +22,15 @@ class UpdateBlockTest {
         }
     }
 
+    @Test fun aRunGoesAheadOnTheOtherBootWhenOneIsOnTrial() {
+        assertEquals(null, UpdateBlock.runReason(emptyMap(), setOf("L"), linked = setOf("L", "R")))
+    }
+
+    @Test fun aRunWaitsWhenEveryLinkedBootIsOnTrialOrAnUpdateIsBeingSent() {
+        assertTrue(UpdateBlock.runReason(emptyMap(), setOf("L"), linked = setOf("L"))!!.startsWith("The left boot is still testing"))
+        assertTrue(UpdateBlock.runReason(mapOf("L" to SendState.SENDING), emptySet(), setOf("L", "R"))!!.startsWith("An update is going"))
+    }
+
     @Test fun aFinishedOrFailedTransferBlocksNothing() {
         assertEquals(null, UpdateBlock.reason(mapOf("L" to SendState.DONE, "R" to SendState.FAILED), emptySet(), setOf("L", "R")))
     }

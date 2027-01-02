@@ -15,4 +15,8 @@ object UpdateBlock {
         return "The ${name(side)} boot is still testing its new software, so it cannot record yet. It has to be reading " +
             "its sensor to finish. Switching it off and on goes back to the old version."
     }
+
+    /** As [reason], for a run: one boot is enough, so a trial holds a run up only when no other boot is linked. */
+    fun runReason(transfers: Map<String, SendState>, onTrial: Set<String>, linked: Set<String>): String? =
+        reason(transfers, if (linked.any { it !in onTrial }) emptySet() else onTrial, linked)
 }

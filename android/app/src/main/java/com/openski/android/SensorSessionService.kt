@@ -1092,7 +1092,7 @@ class SensorSessionService : Service() {
 
     /** Starts a run. Returns null if it started, otherwise the reason it could not. */
     fun startRun(demo: Boolean): String? {
-        if (!demo) bootUpdater.blocker?.let { return it }
+        if (!demo) bootUpdater.runBlocker?.let { return it }
         if (drillController.active) return "A practice set is active. Return to it or finish it first."
         if (!demo && (transfers.isNotEmpty() || store.pendingRecoverySides().any { clients[it]?.isReady == true })) return "Finish sensor recovery before starting a run. Open preparation and recovery."
         val reason = runController.start(System.currentTimeMillis(), demo)
@@ -1418,7 +1418,7 @@ class SensorSessionService : Service() {
             listener?.onRecordingChanged(activeSessionId, "A practice set is active. Finish it first."); return
         }
         if (activeSessionId != null) { ensureForeground(); return }
-        bootUpdater.blocker?.let { listener?.onRecordingChanged(null, it); return }
+        (if (kind == "run") bootUpdater.runBlocker else bootUpdater.blocker)?.let { listener?.onRecordingChanged(null, it); return }
         recoveryPaused = false
         ensureForeground() // Meet the foreground-service deadline before opening the database.
         val available = StatFs(filesDir.absolutePath).availableBytes

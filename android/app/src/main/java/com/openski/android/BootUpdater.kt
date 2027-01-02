@@ -19,8 +19,11 @@ class BootUpdater(
 
     /** A transfer or restart is under way, or a boot is still on trial. */
     val busy get() = blocker != null
-    val blocker: String? get() = UpdateBlock.reason(senders.mapValues { it.value.state },
-        infos.filterValues { it.onTrial }.keys, listOf("L", "R").filter { client(it) != null }.toSet())
+    val blocker: String? get() = UpdateBlock.reason(transferStates(), trialSides(), linkedSides())
+    val runBlocker: String? get() = UpdateBlock.runReason(transferStates(), trialSides(), linkedSides())
+    private fun transferStates() = senders.mapValues { it.value.state }
+    private fun trialSides() = infos.filterValues { it.onTrial }.keys
+    private fun linkedSides() = listOf("L", "R").filter { client(it) != null }.toSet()
     fun info(side: String) = infos[side]
     fun sender(side: String) = senders[side]
 
