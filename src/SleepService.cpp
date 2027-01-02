@@ -5,6 +5,7 @@
 #include <esp_attr.h>
 #include <esp_sleep.h>
 #include <esp_system.h>
+#include <esp_task_wdt.h>
 
 #include "AppConfig.h"
 #include "BatteryMath.h"
@@ -34,6 +35,7 @@ struct Record {
   uint32_t sleptMs;
   float triggerDelta;
   uint8_t gyroTrigger;
+  uint8_t armFailure;  // why this was a light sleep and not a deep one
 };
 RTC_NOINIT_ATTR Record record;  // survives esp_restart(); undefined after a power cycle, hence the magic
 
@@ -209,6 +211,7 @@ void begin() {
     last.gyroTrigger = record.gyroTrigger != 0;
     last.triggerDelta = record.triggerDelta;
     last.sleptMs = record.sleptMs;
+    last.armFailure = static_cast<ArmFailure>(record.armFailure);
     Serial.printf("Woke from sleep after %lu ms: %s moved %.3f %s\n", static_cast<unsigned long>(last.sleptMs),
                   last.gyroTrigger ? "gyro" : "accelerometer", last.triggerDelta,
                   last.gyroTrigger ? "rad/s" : "m/s^2");
@@ -305,6 +308,7 @@ void tick() {
   bool slowPolling = false;
   unsigned long lastNewSampleMs = millis();
   for (;;) {
+    esp_task_wdt_reset();  // asleep on purpose: this loop is not the main loop the watchdog is waiting for
     esp_light_sleep_start();
     // Take everything waiting: at full rate (no low-power mode) the sensor queues samples while we sleep.
     for (int i = 0; i < 512; ++i) {
@@ -333,6 +337,7 @@ void tick() {
       continue;
     }
     record.magic = kRecordMagic;
+    record.armFailure = static_cast<uint8_t>(last.armFailure);
     record.sleptMs = millis() - startedMs;
     record.triggerDelta = detector.triggerDelta();
     record.gyroTrigger = detector.triggeredByGyro() ? 1 : 0;

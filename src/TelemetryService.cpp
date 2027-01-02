@@ -385,21 +385,24 @@ void handleMag() {
 #ifdef OPENSKI_MAG_LIS3MDL
   const magnetometer::Status mag = magnetometer::status();
   char body[384];
+  char devices[96];
+  magnetometer::scanBus(devices, sizeof(devices));
   if (!mag.hasSample) {
     snprintf(body, sizeof(body),
              "{\"device\":\"%s\",\"built\":true,\"sensor\":\"LIS3MDL\",\"present\":%s,\"has_sample\":false,"
-             "\"samples\":%lu,\"read_errors\":%lu}",
+             "\"samples\":%lu,\"read_errors\":%lu,\"address\":%u,\"i2c_devices\":\"%s\"}",
              identity::hostname(), mag.present ? "true" : "false", static_cast<unsigned long>(mag.samples),
-             static_cast<unsigned long>(mag.readErrors));
+             static_cast<unsigned long>(mag.readErrors), mag.address, devices);
   } else {
     constexpr float kPerGauss = mag::Lis3mdlMagnetometer::kCountsPerGauss;
     snprintf(body, sizeof(body),
              "{\"device\":\"%s\",\"built\":true,\"sensor\":\"LIS3MDL\",\"present\":%s,\"has_sample\":true,"
              "\"raw\":{\"x\":%d,\"y\":%d,\"z\":%d},\"gauss\":{\"x\":%.4f,\"y\":%.4f,\"z\":%.4f},"
-             "\"calibration\":\"uncalibrated\",\"samples\":%lu,\"read_errors\":%lu}",
+             "\"calibration\":\"uncalibrated\",\"samples\":%lu,\"read_errors\":%lu,\"address\":%u,"
+             "\"i2c_devices\":\"%s\"}",
              identity::hostname(), mag.present ? "true" : "false", mag.rawX, mag.rawY, mag.rawZ,
              mag.rawX / kPerGauss, mag.rawY / kPerGauss, mag.rawZ / kPerGauss,
-             static_cast<unsigned long>(mag.samples), static_cast<unsigned long>(mag.readErrors));
+             static_cast<unsigned long>(mag.samples), static_cast<unsigned long>(mag.readErrors), mag.address, devices);
   }
   server.send(200, "application/json", body);
 #else
