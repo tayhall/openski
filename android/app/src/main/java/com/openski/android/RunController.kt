@@ -318,14 +318,13 @@ class RunController(
         when (phase) {
             RunPhase.ZEROING -> when {
                 demo || allConnectedZeroed() -> beginRun(nowMs)
-                // One boot is enough: after the wait, a boot that cannot zero (no sensor readings) is left behind.
-                nowMs - zeroStartedAt >= ZERO_TIMEOUT_MS && SIDES.any { boots.connected(it) && boots.zeroed(it) } -> beginRun(nowMs)
                 !zeroTimedOut && nowMs - zeroStartedAt >= ZERO_TIMEOUT_MS -> {
                     zeroTimedOut = true
                     // A stalled zero must not leave GPS and the location indicator on for the whole lift ride.
                     location.stop(); gpsOn = false
                     val waiting = SIDES.filter { it in used && !boots.zeroed(it) }.joinToString(" and ") { name(it) }
-                    message = "The $waiting boot has not zeroed. Hold still, or check it is connected."
+                    // Every connected boot must zero: a run on one of two records only half the skier.
+                    message = "The $waiting boot has not zeroed. Keep both boots still and try again, or switch it off to run with one."
                 }
             }
             RunPhase.RUNNING -> {
@@ -383,14 +382,8 @@ class RunController(
         // The boots zeroed after the timeout stopped GPS: try once more, best effort (it may be refused in a pocket).
         if (!gpsOn && zeroTimedOut && !demo && location.enabled) gpsOn = startGps()
         runStartedAt = nowMs
-        val unzeroed = if (demo) emptyList() else SIDES.filter { boots.connected(it) && !boots.zeroed(it) }
         val problem = beginPiece(nowMs)
-        if (problem == null) {
-            unzeroed.firstOrNull()?.let {
-                message = "The ${name(it)} boot did not zero, so there is no coaching from it this run. Check it has sensor readings."
-            }
-            return
-        }
+        if (problem == null) return
         message = problem
         location.stop(); gpsOn = false
         restoreMode()

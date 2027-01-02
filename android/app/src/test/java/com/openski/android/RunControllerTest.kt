@@ -215,15 +215,17 @@ class RunControllerTest {
         assertEquals(mapOf("L" to false, "R" to false), info.modeBefore)
     }
 
-    @Test fun aBootThatNeverZeroesDoesNotStopTheRunOnTheOther() {
+    @Test fun aConnectedBootThatHasNotZeroedHoldsTheRunAndSaysHowToGoOn() {
         run.start(0)
         boots.zeroedSides.add("L")
-        run.tick(14_999)
-        assertEquals(RunPhase.ZEROING, run.state(14_999).phase)
         run.tick(15_000)
-        val state = run.state(15_000)
-        assertEquals(RunPhase.RUNNING, state.phase)
-        assertTrue(state.message, state.message.startsWith("The right boot did not zero"))
+        run.tick(60_000)
+        val state = run.state(60_000)
+        assertEquals(RunPhase.ZEROING, state.phase)
+        assertTrue(state.zeroTimedOut)
+        assertFalse(boots.calls.contains("begin demo=false"))
+        assertTrue(state.message, state.message.startsWith("The right boot has not zeroed"))
+        assertTrue(state.message, state.message.contains("switch it off"))
     }
 
     @Test fun whenNoBootZeroesItTimesOutNamedAndRetryResends() {
