@@ -209,20 +209,29 @@ class RunControllerTest {
         assertEquals(mapOf("L" to false, "R" to false), info.modeBefore)
     }
 
-    @Test fun aBootThatNeverZeroesTimesOutNamedAndRetryOnlyResendsToIt() {
+    @Test fun aBootThatNeverZeroesDoesNotStopTheRunOnTheOther() {
         run.start(0)
         boots.zeroedSides.add("L")
         run.tick(14_999)
-        assertFalse(run.state(14_999).zeroTimedOut)
+        assertEquals(RunPhase.ZEROING, run.state(14_999).phase)
         run.tick(15_000)
         val state = run.state(15_000)
+        assertEquals(RunPhase.RUNNING, state.phase)
+        assertTrue(state.message, state.message.startsWith("The right boot did not zero"))
+    }
+
+    @Test fun whenNoBootZeroesItTimesOutNamedAndRetryResends() {
+        run.start(0)
+        run.tick(15_000)
+        val state = run.state(15_000)
+        assertEquals(RunPhase.ZEROING, state.phase)
         assertTrue(state.zeroTimedOut)
-        assertTrue(state.message.contains("right boot has not zeroed"))
+        assertTrue(state.message, state.message.contains("left and right boot has not zeroed"))
         boots.calls.clear()
         run.retryZero(16_000)
-        assertEquals(listOf("zero R"), boots.calls)
+        assertEquals(listOf("zero L", "zero R"), boots.calls)
         assertFalse(run.state(16_000).zeroTimedOut)
-        boots.zeroedSides.add("R")
+        boots.zeroedSides.addAll(listOf("L", "R"))
         run.tick(17_000)
         assertEquals(RunPhase.RUNNING, run.state(17_000).phase)
     }

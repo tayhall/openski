@@ -362,7 +362,7 @@ class SensorSessionService : Service() {
             var coaching = CoachSettingsStore(this@SensorSessionService).settings
             // Follow whichever boot is there if the chosen one is not.
             val chosen = when (coaching.coachBoot) { CoachBoot.LEFT -> "L"; CoachBoot.RIGHT -> "R"; CoachBoot.AUTO -> null }
-            if (!demo && chosen != null && clients[chosen]?.isReady != true) coaching = coaching.copy(coachBoot = CoachBoot.AUTO)
+            if (!demo && chosen != null && (clients[chosen]?.isReady != true || !zeroTracker.isZeroed(chosen))) coaching = coaching.copy(coachBoot = CoachBoot.AUTO)
             val problem = startCoaching(coaching, demo)
             if (problem != null) {
                 // Coaching could not start (for example the earbuds went away): do not run without it.
@@ -599,8 +599,8 @@ class SensorSessionService : Service() {
         }
     }
 
-    /** The Updates screen needs live links; paused recovery stays paused. */
-    fun connectForUpdates() { if (!recoveryPaused) restoreConnections() }
+    /** Paired boots connect as soon as a screen that uses them is open; paused recovery stays paused. */
+    fun connectPaired() { if (!recoveryPaused) restoreConnections() }
 
     fun resumeSavedConnections() { recoveryPaused = false; restoreConnections() }
 

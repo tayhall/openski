@@ -19,7 +19,7 @@ A short checklist for ski days. The app and boots are experimental: turn figures
 ## At the top
 
 1. Switch the boots on.
-2. **Boots** tab, **Connect boots**. Each boot should say **Connected**.
+2. Open the app. Paired boots connect by themselves; the **Boots** tab shows each one.
 3. **Today** tab, **Start a run**. Stand upright and still: the run zeroes the boots and puts them in ski mode.
 4. Optional: **Open ski day**, **Start day**, to record lifts and runs from the phone's GPS.
 
@@ -42,6 +42,7 @@ A short checklist for ski days. The app and boots are experimental: turn figures
 | **No sensor readings** | Switch the boot off and on. If it stays, runs still work with the other boot. |
 | **Zero** does not tick | Finish any run or copy, stand still, tap again. |
 | A boot **is still testing its new software** | Check it has sensor readings. If it has none, switch it off and on: it goes back to the old version. |
+| **Start run** waits on **Hold still** | After 15 seconds it starts with whichever boot has zeroed. If neither has, stand still and try again. |
 | An update button is greyed | Stop the run and copy the recordings off the boots first. |
 | An update fails | Keep the phone beside the boot and send it again. |
 

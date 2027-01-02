@@ -67,6 +67,10 @@ class RunActivity : Activity() {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val connected = (binder as? SensorSessionService.LocalBinder)?.service ?: return
             service = connected
+            // Paired boots need no separate Connect tap before a run.
+            if (checkSelfPermission(if (android.os.Build.VERSION.SDK_INT >= 31) Manifest.permission.BLUETOOTH_CONNECT
+                    else Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                runCatching { connected.connectPaired() }
             connected.setRunListener { update -> runOnUiThread { apply(update) } }
             apply(connected.runState())
             if (startWhenBound) {
@@ -325,6 +329,7 @@ class RunActivity : Activity() {
         turnsView = t("${s.turns.values.sum()} turns", Snow.Type.DISPLAY).also { column.add(it, top = 4) }
         verdictView = t(verdictLine(s), Snow.Type.BODY).also { column.add(it, top = 12, bottom = 16) }
         s.banner?.let { column.add(t(it, Snow.Type.STRONG), bottom = 16) }
+        if (s.message.isNotEmpty()) column.add(t(s.message, Snow.Type.STRONG), bottom = 16)
         column.add(t(GestureSyncPrompts.RUNNING, Snow.Type.STRONG), bottom = 12)
         column.add(t("You can lock the phone and put it in your pocket. It uploads on the way up, or after 25 minutes, and records again. Stop the run when you have finished.", Snow.Type.CAPTION, Snow.INK_SOFT), top = 16)
     }

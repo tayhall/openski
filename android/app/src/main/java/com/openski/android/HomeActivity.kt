@@ -675,7 +675,7 @@ class HomeActivity : Activity() {
     private val hubConnection = object : android.content.ServiceConnection {
         override fun onServiceConnected(name: android.content.ComponentName?, binder: android.os.IBinder?) {
             sensors = (binder as? SensorSessionService.LocalBinder)?.service
-            if (tab == 3 && pairedBoots().isNotEmpty() && bluetoothAllowed()) sensors?.connectForUpdates()
+            if (pairedBoots().isNotEmpty() && bluetoothAllowed()) runCatching { sensors?.connectPaired() }
         }
         override fun onServiceDisconnected(name: android.content.ComponentName?) { sensors = null; loadingBoots = false }
     }

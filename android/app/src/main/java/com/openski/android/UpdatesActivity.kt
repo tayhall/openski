@@ -38,7 +38,7 @@ class UpdatesActivity : Activity() {
             service = (binder as? SensorSessionService.LocalBinder)?.service
             if (android.os.Build.VERSION.SDK_INT < 31 ||
                 checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-                service?.connectForUpdates()
+                service?.connectPaired()
         }
         override fun onServiceDisconnected(name: ComponentName?) { service = null }
     }
