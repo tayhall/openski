@@ -34,6 +34,12 @@ class CompactDownloadTest {
         assertNull(FlashChunk.decode(chunk(0, bodies.first().copyOf(16) + ByteArray(40) { 0xff.toByte() })))
     }
 
+    @Test fun aFailedCompactDownloadFallsBackToThePlainOne() {
+        assertEquals(RecorderCommand.DOWNLOAD_COMPACT, DownloadRule.opcode(0))
+        assertEquals(RecorderCommand.DOWNLOAD, DownloadRule.opcode(1))
+        assertEquals(RecorderCommand.DOWNLOAD, DownloadRule.opcode(3))
+    }
+
     @Test fun theCompactDownloadHasItsOwnCommand() {
         assertArrayEquals(byteArrayOf(5, 1, 2, 0, 0), RecorderCommand.bytes(RecorderCommand.DOWNLOAD, 513))
         assertArrayEquals(byteArrayOf(11, 1, 2, 0, 0), RecorderCommand.bytes(RecorderCommand.DOWNLOAD_COMPACT, 513))

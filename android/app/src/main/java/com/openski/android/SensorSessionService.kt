@@ -63,7 +63,7 @@ class SensorSessionService : Service() {
     private val waits = mutableMapOf<String, Wait>()
     private data class Transfer(val capture: SensorCapture, val validator: TransferValidator, val generation: Int, var validating: Boolean = false) {
         var started = false        // the sensor has accepted DOWNLOAD; earlier blocks belong to an abandoned attempt
-        var opcode = RecorderCommand.DOWNLOAD_COMPACT   // a boot on older software refuses it; DOWNLOAD then
+        var opcode = RecorderCommand.DOWNLOAD           // chosen by DownloadRule before it is asked for
         var rewinds = 0
         var lastRewindMs = 0L
     }
@@ -962,6 +962,7 @@ class SensorSessionService : Service() {
                 store.beginDownload(capture.id)
                 mainHandler.post {
                     if (destroyed || generations[side] != generation || transfers[side] !== transfer) return@post
+                    transfer.opcode = DownloadRule.opcode(flashRetries[side] ?: 0)
                     requestDownload(side, transfer, state)
                 }
             } catch (error: Exception) { mainHandler.post { if (!destroyed) storageError(error) } }
@@ -1006,7 +1007,12 @@ class SensorSessionService : Service() {
 
     private fun armTransferTimeout(side: String) {
         transferTimeouts.remove(side)?.let(mainHandler::removeCallbacks)
-        val task = Runnable { retryFlash(side, "Download stalled; flash retained") }
+        val task = Runnable {
+            val reached = transfers[side]?.let {
+                " at ${it.validator.next} of ${it.validator.expected}${if (it.opcode == RecorderCommand.DOWNLOAD_COMPACT) ", compact" else ""}"
+            }.orEmpty()
+            retryFlash(side, "Download stalled$reached; flash retained")
+        }
         transferTimeouts[side] = task
         mainHandler.postDelayed(task, 15_000)
     }

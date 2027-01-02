@@ -128,6 +128,13 @@ class TransferValidator(val expected: Int) {
         !status.recording && !status.storageError && status.samples == expected && next == expected
 }
 
+/** Which download to ask a boot for. */
+object DownloadRule {
+    /** The compact one first; after any failed attempt the plain one, so a fault in it cannot keep data on the boot. */
+    fun opcode(failedAttempts: Int) =
+        if (failedAttempts == 0) RecorderCommand.DOWNLOAD_COMPACT else RecorderCommand.DOWNLOAD
+}
+
 object RecorderCommand {
     const val START = 1
     const val STOP = 2
