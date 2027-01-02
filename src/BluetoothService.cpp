@@ -411,10 +411,8 @@ bool notifyMagnetometer() {
   return true;
 }
 
-void notifyRecorderResponse(uint8_t opcode, RecorderResult result) {
-  if (recorderControlCharacteristic == nullptr) return;
+void encodeRecorderResponse(uint8_t opcode, RecorderResult result, uint8_t (&frame)[16]) {
   const recorder::Status state = recorder::status();
-  uint8_t frame[16]{};
   frame[0] = kRecorderProtocolVersion;
   frame[1] = opcode;
   frame[2] = static_cast<uint8_t>(result);
@@ -422,8 +420,26 @@ void notifyRecorderResponse(uint8_t opcode, RecorderResult result) {
   putUint32(frame + 4, state.samples);
   putUint32(frame + 8, state.droppedSamples);
   putUint32(frame + 12, state.maxSamples);
+}
+
+void notifyRecorderResponse(uint8_t opcode, RecorderResult result) {
+  if (recorderControlCharacteristic == nullptr) return;
+  uint8_t frame[16]{};
+  encodeRecorderResponse(opcode, result, frame);
   recorderControlCharacteristic->setValue(frame, sizeof(frame));
   recorderControlCharacteristic->notify();
+}
+
+// The end-of-download marker, which the phone waits for. Not notify(): that drops a reply refused because the
+// host's buffers are still full of the last records, and the download then stalls with everything delivered.
+bool sendDownloadDone() {
+  if (recorderControlCharacteristic == nullptr) return true;
+  uint8_t frame[16]{};
+  encodeRecorderResponse(0x85, RecorderResult::kOk, frame);
+  recorderControlCharacteristic->setValue(frame, sizeof(frame));
+  os_mbuf* reply = ble_hs_mbuf_from_flat(frame, sizeof(frame));
+  return reply != nullptr &&
+         ble_gattc_notify_custom(connectionId, recorderControlCharacteristic->getHandle(), reply) == 0;
 }
 
 void processRecorderCommand(const ControlRequest& request) {
@@ -582,8 +598,8 @@ void notifyNextRecordChunk() {
 
   const recorder::Status state = recorder::status();
   if (downloadOffset >= state.samples) {
-    downloadActive = false;
-    notifyRecorderResponse(0x85, RecorderResult::kOk);
+    lastTransferMs = now;
+    if (sendDownloadDone()) downloadActive = false;  // otherwise tried again on a later tick
     return;
   }
 
