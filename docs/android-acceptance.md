@@ -132,7 +132,7 @@ Geek mode, Test lab, "Garden trials checklist (T0 to T6)" opens `TrialChecklistA
 
 ## Resort map download checks (phone and network needed)
 
-The resort data layer (Overpass query, parser, database version 12, repository) is JVM-tested against hand-written fixtures and fake fetchers only; the version 12 migration check is compiled into `StorageInstrumentation` but has not been run. Nothing has been fetched from the live Overpass service. The resort picker (`ResortPickerActivity`, reached from the ski day screen) now exists; run these checks through it.
+The resort data layer (Overpass query, parser, database version 12, repository) is JVM-tested against hand-written fixtures and fake fetchers only; the version 12 migration check is compiled into `StorageInstrumentation` but has not been run. On 2 January 2027 the user searched for and downloaded Les Deux Alpes on a phone (the first live use; contents not checked). Names match with or without accents. The resort picker (`ResortPickerActivity`, reached from the ski day screen) now exists; run these checks through it.
 
 What leaves the phone (see `docs/ski-day-design.md`, "What leaves the device"): the Overpass host receives the query (a bounding box to six decimals, or a typed name and an optional box), the User-Agent `OpenSki/0.1 (...; <contact>)` and, as with any request, the phone's IP address. A box built from the phone's own position is centred on the position rounded to 0.01 degrees (about 1 km); no boot or session data is sent.
 
@@ -157,7 +157,7 @@ The parser hardening in `GpxCodec` is unit-tested on the JDK only. Android's DOM
 
 ## Ski day checks (phone needed; boots optional)
 
-Whole-day tracking (`DayTrackingService`), the day report, the ski day and resort screens, run and day tags, and the GPX and JSON exports are JVM-tested on synthetic days only (pure parts) and compiled; none of it has run on a phone. The database version 13 check is compiled into `StorageInstrumentation` but has not run.
+Whole-day tracking (`DayTrackingService`), the day report, the ski day and resort screens, run and day tags, and the GPX and JSON exports are JVM-tested on synthetic days only (pure parts) and compiled; on 2 January 2027 the user started a day on a phone, saw readings and stopped it (totals, segments and a real walk are not checked). The database version 13 check is compiled into `StorageInstrumentation` but has not run.
 
 - [ ] Run `StorageInstrumentation` on an emulator and expect the PASS line to include "v12->v13 ski days" (the older 8->9, 9->10 and 10->11 checks were fixed in the same change and need this run too).
 - [ ] Permission flow on a fresh install (Android 13 or later): Today, Ski day, Start day asks for precise location and notifications. Refuse location: nothing starts and the screen says precise location is needed, with "Allow location in Settings". Grant approximate only: same refusal. Grant precise but refuse notifications: tracking starts and the screen says the notification will not show.
