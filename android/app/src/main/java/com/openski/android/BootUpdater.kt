@@ -18,7 +18,9 @@ class BootUpdater(
     private var wasBusy = false
 
     /** A transfer or restart is under way, or a boot is still on trial. */
-    val busy get() = senders.values.any { it.state != SendState.DONE && it.state != SendState.FAILED } || infos.values.any { it.onTrial }
+    val busy get() = blocker != null
+    val blocker: String? get() = UpdateBlock.reason(senders.mapValues { it.value.state },
+        infos.filterValues { it.onTrial }.keys, listOf("L", "R").filter { client(it) != null }.toSet())
     fun info(side: String) = infos[side]
     fun sender(side: String) = senders[side]
 

@@ -41,6 +41,7 @@ A short checklist for ski days. The app and boots are experimental: turn figures
 | A search finds no sensors | A boot that is already connected is not listed. Check the Boots tab first. |
 | **No sensor readings** | Switch the boot off and on. If it stays, runs still work with the other boot. |
 | **Zero** does not tick | Finish any run or copy, stand still, tap again. |
+| A boot **is still testing its new software** | Check it has sensor readings. If it has none, switch it off and on: it goes back to the old version. |
 | An update button is greyed | Stop the run and copy the recordings off the boots first. |
 | An update fails | Keep the phone beside the boot and send it again. |
 

@@ -215,7 +215,7 @@ class SensorSessionService : Service() {
         if (!demo && (activeSessionId != null || runActive() || coachState.running)) return "Another recording or coaching session is active. Finish it first."
         if (!demo && (transfers.isNotEmpty() || store.hasPendingRecovery())) return "Recover the retained recording before starting practice."
         if (drillController.active) return "A practice set is already active. Return to it or finish it first."
-        if (!demo && bootUpdater.busy) return BOOT_UPDATE_RUNNING
+        if (!demo) bootUpdater.blocker?.let { return it }
         stopPracticeAudio()
         previewAudio?.stop(); previewAudio = null
         practiceFocus = focus
@@ -1092,7 +1092,7 @@ class SensorSessionService : Service() {
 
     /** Starts a run. Returns null if it started, otherwise the reason it could not. */
     fun startRun(demo: Boolean): String? {
-        if (!demo && bootUpdater.busy) return BOOT_UPDATE_RUNNING
+        if (!demo) bootUpdater.blocker?.let { return it }
         if (drillController.active) return "A practice set is active. Return to it or finish it first."
         if (!demo && (transfers.isNotEmpty() || store.pendingRecoverySides().any { clients[it]?.isReady == true })) return "Finish sensor recovery before starting a run. Open preparation and recovery."
         val reason = runController.start(System.currentTimeMillis(), demo)
@@ -1259,7 +1259,7 @@ class SensorSessionService : Service() {
         recordingActive() -> "Finish the run, drill or recording first."
         UpdateRecoveryRule.blocks(transfers.isNotEmpty(), recoveryPaused, store.hasPendingRecovery(), captures[side] != null) ->
             "Copy the recordings off the boots first."
-        bootUpdater.busy -> "An update is already running."
+        bootUpdater.busy -> bootUpdater.blocker
         else -> null
     }
     fun startUpdate(side: String, image: ByteArray, signature: ByteArray, buildNumber: Long): String? =
@@ -1418,7 +1418,7 @@ class SensorSessionService : Service() {
             listener?.onRecordingChanged(activeSessionId, "A practice set is active. Finish it first."); return
         }
         if (activeSessionId != null) { ensureForeground(); return }
-        if (bootUpdater.busy) { listener?.onRecordingChanged(null, BOOT_UPDATE_RUNNING); return }
+        bootUpdater.blocker?.let { listener?.onRecordingChanged(null, it); return }
         recoveryPaused = false
         ensureForeground() // Meet the foreground-service deadline before opening the database.
         val available = StatFs(filesDir.absolutePath).availableBytes
@@ -1764,7 +1764,6 @@ class SensorSessionService : Service() {
     }
 
     companion object {
-        private const val BOOT_UPDATE_RUNNING = "A boot update is running. Wait for it to finish."
         const val ACTION_RESUME_DRILL = "com.openski.android.RESUME_DRILL"
         const val ACTION_MONITOR = "com.openski.android.MONITOR"
         private const val COUNT_IN_BEATS = 4
