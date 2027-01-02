@@ -50,13 +50,16 @@ void setup() {
 void loop() {
   namespace crumb = openski::breadcrumb;
   crumb::feed(openski::updater::active());
-  crumb::at("samples");
   // Samples queue in the sensor while the loop is away, so each one goes through every consumer in turn.
   constexpr int kMaxSamplesPerLoop = 32;  // bounded so a long backlog cannot starve the radios
   for (int taken = 0; taken < kMaxSamplesPerLoop; ++taken) {
+    crumb::at("imu", taken);
     const bool fresh = openski::imu::tick();
+    crumb::at("motion", taken);
     openski::motion::tick();
+    crumb::at("record", taken);
     openski::recorder::tick(openski::imu::monitor());
+    crumb::at("live", taken);
     openski::bluetooth::sampleTick();
     if (!fresh) break;
   }

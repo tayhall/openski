@@ -219,7 +219,9 @@ void updateStatus() {
 
 void notifyLatestSample() {
   const imu::ImuMonitor& monitor = imu::monitor();
-  if (mode::production() || !clientConnected || !monitor.hasSample() || liveCharacteristic == nullptr) {
+  // Not during a firmware transfer either: nothing reads them then, and they compete with it for the link.
+  if (updater::active() || mode::production() || !clientConnected || !monitor.hasSample() ||
+      liveCharacteristic == nullptr) {
     // No live notifications: drop pending quality so it is not attributed to a later frame.
     liveQuality = 0;
     haveQualityTimestamp = false;
