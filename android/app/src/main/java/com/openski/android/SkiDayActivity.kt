@@ -193,6 +193,11 @@ class SkiDayActivity : Activity() {
         message?.let { column.add(t(it, Snow.Type.STRONG), bottom = 12) }
         if (loading && data == null) column.add(t("Loading…", Snow.Type.BODY, Snow.INK_SOFT), bottom = 12)
 
+        // Maps are downloaded ahead of time, so this must not depend on a day having been recorded.
+        if (day == null) column.add(Snow.button(this, "Download a resort map", Snow.ButtonKind.SECONDARY) {
+            startActivity(Intent(this, ResortPickerActivity::class.java))
+        }, top = 8)
+
         if (day != null) dayBody(column, data, day, trackingThis)
         else if (!loading) column.add(t("No days yet. Start one, or import a GPX file of your own.", Snow.Type.BODY, Snow.INK_SOFT), bottom = 12)
 

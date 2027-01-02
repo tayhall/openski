@@ -48,7 +48,7 @@ class SkiDayTextTest {
     }
 
     @Test fun searchResultsAreDescribed() {
-        assertEquals("No ski area of that name is mapped.", SkiDayText.search(SearchResult.Found(emptyList())))
+        assertEquals("No ski area of that name is mapped. Try part of the name, or the name of the whole linked area.", SkiDayText.search(SearchResult.Found(emptyList())))
         val c = ResortCandidate("way", 1, "Peak", LatLon(46.0, 7.0), null)
         assertEquals("1 found.", SkiDayText.search(SearchResult.Found(listOf(c))))
         assertEquals("1 found; there may be more, so try a longer name.", SkiDayText.search(SearchResult.Found(listOf(c), maybeMore = true)))

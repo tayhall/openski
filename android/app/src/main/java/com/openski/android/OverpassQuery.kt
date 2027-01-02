@@ -86,15 +86,22 @@ object OverpassQuery {
     }
 
     /**
-     * A safe regular expression for a typed resort name: letters, digits, spaces, hyphens and apostrophes are kept,
-     * any other character becomes `.` (any one character), so nothing the user types can end the string or the
-     * expression. Blank or too-short input is rejected.
+     * A safe regular expression for a typed resort name: letters, digits, spaces and hyphens are kept, a letter with
+     * or without an accent (and either apostrophe) matches every spelling of it, and any other character becomes `.`
+     * (any one character), so nothing the user types can end the string or the expression. Blank or too-short input is
+     * rejected.
      */
     fun namePattern(name: String): String {
         val trimmed = name.trim().replace(Regex("\\s+"), " ").take(MAX_NAME_LENGTH)
         require(trimmed.length >= 2) { "Type at least two characters" }
-        return trimmed.map { c -> if (c.isLetterOrDigit() || c == ' ' || c == '-' || c == '\'') c else '.' }.joinToString("")
+        return trimmed.map { c ->
+            SPELLINGS.firstOrNull { c.lowercaseChar() in it }?.let { "(" + it.toList().joinToString("|") + ")" }
+                ?: if (c.isLetterOrDigit() || c == ' ' || c == '-') c.toString() else "."
+        }.joinToString("")
     }
+
+    /** Letters that resort names write with or without marks. The server matches them exactly, so each matches all. */
+    private val SPELLINGS = listOf("aàáâäå", "cç", "eèéêë", "iìíîï", "nñ", "oòóôöø", "uùúûü", "'’")
 
     private fun bbox(box: GeoBox) = "(" + listOf(box.south, box.west, box.north, box.east)
         .joinToString(",") { String.format(Locale.ROOT, "%.6f", it) } + ")"

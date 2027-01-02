@@ -56,23 +56,32 @@ out meta geom;
     @Test fun searchQueryIsExact() {
         assertEquals("""[out:json][timeout:25];
 (
-  nwr["landuse"="winter_sports"]["name"~"Val d'Is.re",i];
-  nwr["site"="piste"]["name"~"Val d'Is.re",i];
+  nwr["landuse"="winter_sports"]["name"~"Kk L.m",i];
+  nwr["site"="piste"]["name"~"Kk L.m",i];
 );
 out body bb qt 20;
-""", OverpassQuery.search("  Val  d'Is(re "))
+""", OverpassQuery.search("  Kk  L(m "))
     }
 
     @Test fun searchCanBeLimitedToABox() {
-        val q = OverpassQuery.search("Example", GeoBox(46.0, 7.0, 46.1, 7.2))
-        assertTrue(q.contains("[\"name\"~\"Example\",i](46.000000,7.000000,46.100000,7.200000);"))
+        val q = OverpassQuery.search("Blm", GeoBox(46.0, 7.0, 46.1, 7.2))
+        assertTrue(q.contains("[\"name\"~\"Blm\",i](46.000000,7.000000,46.100000,7.200000);"))
+    }
+
+    // The server matches accents exactly, so "Meribel" found nothing while the map says "Méribel".
+    @Test fun aNameTypedWithOrWithoutAccentsMatchesBoth() {
+        val typedPlain = Regex(OverpassQuery.namePattern("Val d'Isere"), RegexOption.IGNORE_CASE)
+        assertTrue(typedPlain.containsMatchIn("Tignes - Val d'Isère"))
+        assertTrue(typedPlain.containsMatchIn("Val d’Isere"))
+        assertTrue(Regex(OverpassQuery.namePattern("Méribel"), RegexOption.IGNORE_CASE).containsMatchIn("Meribel"))
+        assertTrue(Regex(OverpassQuery.namePattern("Solden"), RegexOption.IGNORE_CASE).containsMatchIn("Sölden"))
+        assertTrue(Regex(OverpassQuery.namePattern("Les 3 Vallees"), RegexOption.IGNORE_CASE).containsMatchIn("Les 3 Vallées"))
     }
 
     @Test fun namePatternCannotEscapeTheString() {
         val p = OverpassQuery.namePattern("a\"];out;\\ (x)*.+")
-        assertFalse(p.contains('"') || p.contains('\\') || p.contains(']') || p.contains(';') || p.contains('('))
-        assertEquals("Saas-Fee", OverpassQuery.namePattern("Saas-Fee"))
-        assertEquals("Les 3 Vallées", OverpassQuery.namePattern("Les 3 Vallées"))
+        assertFalse(p.contains('"') || p.contains('\\') || p.contains(']') || p.contains(';') || p.contains('*') || p.contains('+'))
+        assertEquals("Blm-Bz 3", OverpassQuery.namePattern("Blm-Bz 3"))
         assertEquals(OverpassQuery.MAX_NAME_LENGTH, OverpassQuery.namePattern("x".repeat(200)).length)
         assertThrows(IllegalArgumentException::class.java) { OverpassQuery.namePattern(" a ") }
     }

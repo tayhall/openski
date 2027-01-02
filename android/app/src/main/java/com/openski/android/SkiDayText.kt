@@ -87,7 +87,7 @@ object SkiDayText {
 
     fun search(result: SearchResult): String = when (result) {
         is SearchResult.Found -> when {
-            result.candidates.isEmpty() -> "No ski area of that name is mapped."
+            result.candidates.isEmpty() -> "No ski area of that name is mapped. Try part of the name, or the name of the whole linked area."
             result.maybeMore -> "${result.candidates.size} found; there may be more, so try a longer name."
             else -> "${result.candidates.size} found."
         }
