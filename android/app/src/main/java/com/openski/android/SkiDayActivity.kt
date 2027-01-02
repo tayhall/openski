@@ -46,7 +46,8 @@ class SkiDayActivity : Activity() {
 
     /** Everything the screen shows for one day, read on the io thread. */
     private class Loaded(val day: SkiDay?, val days: List<SkiDay>, val report: SkiDayReport?, val fixCount: Int,
-                         val runTags: List<RunTag>, val resort: StoredResort?, val openDay: SkiDay?)
+                         val runTags: List<RunTag>, val resort: StoredResort?, val openDay: SkiDay?,
+                         val profile: List<ProfilePoint> = emptyList())
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -115,7 +116,9 @@ class SkiDayActivity : Activity() {
                         val map = resort?.let { r -> resorts.ways(r.id).map { it.way }.takeIf { it.isNotEmpty() }?.let(::ResortMap) }
                         val end = day.endedAtMs ?: System.currentTimeMillis()
                         val boots = DayBootSource.forDay(store, day.startedAtMs, end, ProgressStore(this)::correctionForSide)
-                        Loaded(day, all, SkiDayReport.build(fixes, map, boots), fixes.size, days.runTags(day.id), resort, open)
+                        val report = SkiDayReport.build(fixes, map, boots)
+                        val profile = DayProfile.build(fixes, report.segments.map { ProfileSpan(it.segment.startMs, it.segment.endMs, it.kind) })
+                        Loaded(day, all, report, fixes.size, days.runTags(day.id), resort, open, profile)
                     }
                 }
             } catch (e: Exception) {
@@ -225,6 +228,38 @@ class SkiDayActivity : Activity() {
         column.add(t("${dateText(day.startedAtMs)} · ${if (day.source == DaySource.GPX) "imported GPX" else "phone tracking"} · ${data.fixCount} fixes" +
             if (day.open) " · open" else "", Snow.Type.BODY, Snow.INK_SOFT), top = 2, bottom = 12)
 
+        // The shape of the day ------------------------------------------------------------------------------
+        if (data.profile.size > 1) {
+            val shape = Snow.card(this, 18)
+            shape.add(DayProfileView(this, data.profile))
+            shape.add(t("Height through the day · orange runs, blue lifts, grey rests", Snow.Type.CAPTION, Snow.INK_SOFT), top = 6)
+            column.add(shape, bottom = 16)
+        }
+
+        if (report != null) {
+            // Totals ---------------------------------------------------------------------------------------------
+            val totals = Snow.card(this, 18)
+            val tt = report.totals
+            totals.add(t("${tt.runs} runs · ${SkiDayText.vertical(tt.descendedM)} down", Snow.Type.DISPLAY))
+            val longest = tt.longestRunIndex?.let { report.segments[it] }
+            val fastest = tt.fastestRunIndex?.let { report.segments[it] }
+            listOf(
+                "Lifts" to "${tt.lifts}" + (tt.climbedM?.let { " · ${SkiDayText.vertical(it)} up" } ?: ""),
+                "Longest run" to (longest?.let { "${it.title} · ${SkiDayText.distance(it.segment.distanceM)}" } ?: "–"),
+                "Fastest run" to (fastest?.let { "${it.title} · ${SkiDayText.speed(tt.topSpeedMps)}" } ?: "–"),
+                "Average speed" to SkiDayText.speed(tt.meanSpeedMps),
+                "Skiing" to SkiDayText.duration(tt.skiingS),
+                "On lifts" to SkiDayText.duration(tt.liftS),
+                "Resting" to SkiDayText.duration(tt.restS),
+                "Distance skied" to SkiDayText.distance(tt.distanceSkiedM),
+                "Top speed" to SkiDayText.speed(tt.topSpeedMps),
+            ).forEach { (label, value) -> totals.add(row(label, value), top = 6) }
+            if (tt.descendedM == null) totals.add(t("No usable altitude, so no vertical.", Snow.Type.BODY), top = 8)
+            totals.add(t(report.split.notes.joinToString("; ").ifEmpty { "Phone GPS numbers, not a measure of technique." },
+                Snow.Type.CAPTION, Snow.INK_SOFT), top = 10)
+            column.add(totals, bottom = 16)
+        }
+
         // Resort ---------------------------------------------------------------------------------------------
         val resortCard = Snow.card(this, 18)
         val r = data.resort
@@ -242,29 +277,7 @@ class SkiDayActivity : Activity() {
             startActivity(Intent(this, ResortPickerActivity::class.java).putExtra(ResortPickerActivity.EXTRA_DAY, day.id))
         }, top = 12)
         column.add(resortCard, bottom = 16)
-
         if (report == null) return
-        // Totals ---------------------------------------------------------------------------------------------
-        val totals = Snow.card(this, 18)
-        val tt = report.totals
-        totals.add(t("${tt.runs} runs · ${SkiDayText.vertical(tt.descendedM)} down", Snow.Type.DISPLAY))
-        val longest = tt.longestRunIndex?.let { report.segments[it] }
-        val fastest = tt.fastestRunIndex?.let { report.segments[it] }
-        listOf(
-            "Lifts" to "${tt.lifts}" + (tt.climbedM?.let { " · ${SkiDayText.vertical(it)} up" } ?: ""),
-            "Longest run" to (longest?.let { "${it.title} · ${SkiDayText.distance(it.segment.distanceM)}" } ?: "–"),
-            "Fastest run" to (fastest?.let { "${it.title} · ${SkiDayText.speed(tt.topSpeedMps)}" } ?: "–"),
-            "Average speed" to SkiDayText.speed(tt.meanSpeedMps),
-            "Skiing" to SkiDayText.duration(tt.skiingS),
-            "On lifts" to SkiDayText.duration(tt.liftS),
-            "Resting" to SkiDayText.duration(tt.restS),
-            "Distance skied" to SkiDayText.distance(tt.distanceSkiedM),
-            "Top speed" to SkiDayText.speed(tt.topSpeedMps),
-        ).forEach { (label, value) -> totals.add(row(label, value), top = 6) }
-        if (tt.descendedM == null) totals.add(t("No usable altitude, so no vertical.", Snow.Type.BODY), top = 8)
-        totals.add(t(report.split.notes.joinToString("; ").ifEmpty { "Phone GPS numbers, not a measure of technique." },
-            Snow.Type.CAPTION, Snow.INK_SOFT), top = 10)
-        column.add(totals, bottom = 16)
 
         // Tags -----------------------------------------------------------------------------------------------
         val tagCard = Snow.card(this, 18)
