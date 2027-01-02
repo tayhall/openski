@@ -36,6 +36,10 @@ data class DayTotals(
     val distanceSkiedM: Double,
     /** Highest held speed of any descent; null when none was held long enough. */
     val topSpeedMps: Double?,
+    /** Index of the descent with that top speed; null with it. */
+    val fastestRunIndex: Int?,
+    /** Descent distance over descent moving time; null without movement. */
+    val meanSpeedMps: Double?,
 )
 
 /**
@@ -85,6 +89,9 @@ data class SkiDayReport(
             val lifts = segments.filter { it.kind == SegmentKind.LIFT }
             val hasAltitude = split.altitudeSource != AltitudeSource.NONE
             val longest = descents.maxByOrNull { it.segment.distanceM }
+            val fastest = descents.filter { it.segment.topSpeedMps?.isFinite() == true }.maxByOrNull { it.segment.topSpeedMps!! }
+            val moving = descents.filter { (it.segment.meanSpeedMps ?: 0.0) > 0.0 }
+            val movingS = moving.sumOf { it.segment.distanceM / it.segment.meanSpeedMps!! }
             return DayTotals(
                 if (hasAltitude) descents.sumOf { max(0.0, -(it.segment.verticalM ?: 0.0)) } else null,
                 if (hasAltitude) lifts.sumOf { max(0.0, it.segment.verticalM ?: 0.0) } else null,
@@ -92,7 +99,8 @@ data class SkiDayReport(
                 descents.sumOf { it.segment.durationS }, lifts.sumOf { it.segment.durationS },
                 segments.filter { it.kind == SegmentKind.REST }.sumOf { it.segment.durationS },
                 descents.sumOf { it.segment.distanceM },
-                descents.mapNotNull { it.segment.topSpeedMps?.takeIf { v -> v.isFinite() } }.maxOrNull())
+                fastest?.segment?.topSpeedMps, fastest?.index,
+                if (movingS > 0) moving.sumOf { it.segment.distanceM } / movingS else null)
         }
 
         /** The name to show for one way: its name, else its ref, else "unnamed piste" or "unnamed lift". */

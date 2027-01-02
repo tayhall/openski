@@ -249,9 +249,12 @@ class SkiDayActivity : Activity() {
         val tt = report.totals
         totals.add(t("${tt.runs} runs · ${SkiDayText.vertical(tt.descendedM)} down", Snow.Type.DISPLAY))
         val longest = tt.longestRunIndex?.let { report.segments[it] }
+        val fastest = tt.fastestRunIndex?.let { report.segments[it] }
         listOf(
             "Lifts" to "${tt.lifts}" + (tt.climbedM?.let { " · ${SkiDayText.vertical(it)} up" } ?: ""),
             "Longest run" to (longest?.let { "${it.title} · ${SkiDayText.distance(it.segment.distanceM)}" } ?: "–"),
+            "Fastest run" to (fastest?.let { "${it.title} · ${SkiDayText.speed(tt.topSpeedMps)}" } ?: "–"),
+            "Average speed" to SkiDayText.speed(tt.meanSpeedMps),
             "Skiing" to SkiDayText.duration(tt.skiingS),
             "On lifts" to SkiDayText.duration(tt.liftS),
             "Resting" to SkiDayText.duration(tt.restS),

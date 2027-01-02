@@ -36,6 +36,13 @@ class SkiDayReportTest {
         assertEquals(SegmentKind.DESCENT, longest.kind)
         assertEquals(r.segments.filter { it.kind == SegmentKind.DESCENT }.maxOf { it.segment.distanceM }, t.longestRunM!!, 0.0)
         assertNotNull(t.topSpeedMps)
+        val descents = r.segments.filter { it.kind == SegmentKind.DESCENT }
+        val fastest = r.segments[t.fastestRunIndex!!]
+        assertEquals(SegmentKind.DESCENT, fastest.kind)
+        assertEquals(t.topSpeedMps!!, fastest.segment.topSpeedMps!!, 0.0)
+        // Average speed is over moving time, so a stop inside a run does not drag it down.
+        val movingS = descents.sumOf { it.segment.distanceM / it.segment.meanSpeedMps!! }
+        assertEquals(descents.sumOf { it.segment.distanceM } / movingS, t.meanSpeedMps!!, 1e-9)
     }
 
     @Test fun withAMapRunsAndLiftsAreNamedWithGradesAndAttribution() {

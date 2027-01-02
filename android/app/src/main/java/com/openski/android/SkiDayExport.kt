@@ -93,7 +93,8 @@ object SkiDayExport {
         doc["totals"] = linkedMapOf("vertical_descended_m" to t.descendedM, "vertical_climbed_m" to t.climbedM,
             "runs" to t.runs, "lifts" to t.lifts, "longest_run_index" to t.longestRunIndex, "longest_run_m" to t.longestRunM,
             "skiing_s" to t.skiingS, "lift_s" to t.liftS, "rest_s" to t.restS, "distance_skied_m" to t.distanceSkiedM,
-            "top_speed_mps" to t.topSpeedMps)
+            "top_speed_mps" to t.topSpeedMps,
+            "fastest_run_index" to t.fastestRunIndex, "mean_speed_mps" to t.meanSpeedMps)
         doc["resort"] = if (report.mapUsed || day.resortId != null) linkedMapOf("id" to day.resortId, "name" to resortName,
             "map_used" to report.mapUsed) else null
         doc["attribution"] = report.attribution
