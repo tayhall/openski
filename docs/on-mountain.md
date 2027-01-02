@@ -28,6 +28,11 @@ A short checklist for ski days. The app and boots are experimental: turn figures
 1. Stop the run and wait for the recordings to copy. Keep the boots on and near the phone.
 2. If the Boots tab shows anything still to copy, tap **Copy recordings off boots**.
 
+## In the evening
+
+- **Open ski day** shows the map of where you went, the height through the day and the totals.
+- The **Progress** tab adds up your days.
+
 ## When something is wrong
 
 | What you see | Try |
