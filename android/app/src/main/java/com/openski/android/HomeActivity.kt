@@ -41,6 +41,7 @@ class HomeActivity : Activity() {
     private val bootLines = mutableMapOf<String, TextView>()
     private var connectButton: android.widget.Button? = null
     private var zeroButton: android.widget.Button? = null
+    private val sensorless = mutableSetOf<String>()
     private var skiButton: android.widget.Button? = null
     private var setupButton: android.widget.Button? = null
 
@@ -561,7 +562,7 @@ class HomeActivity : Activity() {
         tool("Test lab") { openRaw(2) }
         tool("Bench tools for a loose board") { openBench() }
         tool("Coaching and sounds") { startActivity(Intent(this@HomeActivity, CoachingActivity::class.java).reuseIfOpen()) }
-        add(t("Zero reads the boot's lean against how you are standing. Drills use dry-ski boot roll; carving and turn shape on snow are not measured yet.", Snow.Type.CAPTION, Snow.INK_SOFT), top = 10)
+        add(t("Zero tells each boot that how you are standing now is upright, so lean is measured from there. Stand still for a couple of seconds. It is not a mode. Drills use dry-ski boot roll; carving and turn shape on snow are not measured yet.", Snow.Type.CAPTION, Snow.INK_SOFT), top = 10)
         renderHub()
     }
 
@@ -602,8 +603,11 @@ class HomeActivity : Activity() {
         val service = sensors
         val boots = SIDES.map { (side, _) ->
             val known = snapshot?.boots?.firstOrNull { it.side == side }
-            HubBoot(side, side in pairedBoots(), known?.connected == true, known?.onSnow, known?.zeroed == true,
-                service?.bootInfo(side)?.buildNumber, service?.isSilent(side) == true)
+            val connected = known?.connected == true
+            val noSensor = BootsHub.noSensor(side in sensorless, connected, known?.onSnow, service?.isSilent(side) == true)
+            if (noSensor) sensorless.add(side) else sensorless.remove(side)
+            HubBoot(side, side in pairedBoots(), connected, known?.onSnow, known?.zeroed == true,
+                service?.bootInfo(side)?.buildNumber, noSensor)
         }
         boots.forEach { bootLines[it.side]?.text = BootsHub.line(it) }
         val view = BootsHub.controls(boots)

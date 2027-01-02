@@ -6,8 +6,8 @@ import org.junit.Test
 
 class BootsHubTest {
     private fun boot(side: String = "L", paired: Boolean = true, connected: Boolean = true, ski: Boolean? = false,
-                     zeroed: Boolean = false, build: Long? = 12, silent: Boolean = false) =
-        HubBoot(side, paired, connected, ski, zeroed, build, silent)
+                     zeroed: Boolean = false, build: Long? = 12, noSensor: Boolean = false) =
+        HubBoot(side, paired, connected, ski, zeroed, build, noSensor)
 
     @Test fun eachBootSaysWhereItStands() {
         assertEquals("○ Not paired", BootsHub.line(boot(paired = false, connected = false)))
@@ -17,10 +17,19 @@ class BootsHubTest {
         assertEquals("● Connected · not zeroed", BootsHub.line(boot(ski = null, build = null)))
     }
 
-    @Test fun aSilentSensorIsCalledOutOnlyInSetupMode() {
-        assertTrue(BootsHub.line(boot(silent = true)).endsWith("\nNo sensor readings"))
-        // Ski mode turns the raw stream off, so silence means nothing there.
-        assertEquals(false, BootsHub.line(boot(ski = true, silent = true)).contains("No sensor"))
+    @Test fun aBootWithNoSensorSaysItCannotBeZeroed() {
+        val line = BootsHub.line(boot(noSensor = true))
+        assertTrue(line, line.endsWith("\nNo sensor readings, so it cannot be zeroed"))
+        assertTrue(BootsHub.line(boot(ski = true, noSensor = true)).contains("No sensor readings"))
+    }
+
+    // Ski mode turns the raw stream off, so only setup mode can tell whether a sensor is reading.
+    @Test fun whatSetupModeShowedAboutTheSensorIsKeptThroughSkiMode() {
+        assertEquals(true, BootsHub.noSensor(false, connected = true, ski = false, silent = true))
+        assertEquals(false, BootsHub.noSensor(true, connected = true, ski = false, silent = false))
+        assertEquals(false, BootsHub.noSensor(false, connected = true, ski = true, silent = true))
+        assertEquals(true, BootsHub.noSensor(true, connected = true, ski = true, silent = true))
+        assertEquals(false, BootsHub.noSensor(true, connected = false, ski = null, silent = false))
     }
 
     @Test fun aModeIsMarkedOnlyWhenEveryConnectedBootReportsIt() {
@@ -36,6 +45,11 @@ class BootsHubTest {
         assertEquals(true, BootsHub.controls(listOf(boot(zeroed = true))).zeroed)
         assertEquals(false, BootsHub.controls(listOf(boot(zeroed = true), boot("R"))).zeroed)
         assertEquals(false, BootsHub.controls(emptyList()).zeroed)
+    }
+
+    @Test fun aBootWithNoSensorDoesNotHoldBackTheZeroTick() {
+        assertEquals(true, BootsHub.controls(listOf(boot(zeroed = true), boot("R", noSensor = true))).zeroed)
+        assertEquals(false, BootsHub.controls(listOf(boot(noSensor = true))).zeroed)
     }
 
     @Test fun connectIsOfferedWhileAPairedBootIsMissing() {
