@@ -30,7 +30,47 @@ data class CoachVerdict(
     val meanBeatSeconds: Double,
     val meanDepthDegrees: Double,
     val outsideEnvelope: Boolean,
+    val halfTurns: Int = 0,
+    val reward: StreakReward? = null,
 )
+
+/** A chime for a run of good turns: 5 turn cycles (a left and a right), then 10 and every 10 after that. */
+enum class StreakReward { FIVE, TEN }
+
+/**
+ * Counts the half-turns in good windows. One poor window is forgiven; a second without a good one between starts
+ * again. A middling window neither adds nor counts against it.
+ */
+class CoachStreak {
+    private var halfTurns = 0
+    private var slipped = false
+
+    fun reset() {
+        halfTurns = 0
+        slipped = false
+    }
+
+    fun add(verdict: Verdict, count: Int): StreakReward? {
+        when (verdict) {
+            Verdict.NONE -> return null
+            Verdict.NEGATIVE -> { if (slipped) reset() else slipped = true; return null }
+            Verdict.POSITIVE -> Unit
+        }
+        slipped = false
+        val before = halfTurns
+        halfTurns += count
+        return when {
+            halfTurns / TEN > before / TEN -> StreakReward.TEN
+            before < FIVE && halfTurns >= FIVE -> StreakReward.FIVE
+            else -> null
+        }
+    }
+
+    private companion object {
+        const val FIVE = 10   // half-turns
+        const val TEN = 20
+    }
+}
 
 /** What the coaching screen shows. */
 data class CoachState(
@@ -108,7 +148,7 @@ class Coach(private val target: CoachTarget, windowSize: Int = DEFAULT_WINDOW) {
             else -> Verdict.NONE
         }
         return CoachVerdict(verdict, score.roundToInt(), tempo.roundToInt(), steadiness.roundToInt(), depth.roundToInt(),
-            balance?.roundToInt(), meanBeat, meanDepth, outside)
+            balance?.roundToInt(), meanBeat, meanDepth, outside, events.size)
     }
 
     companion object {

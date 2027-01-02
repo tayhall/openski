@@ -213,10 +213,14 @@ class CoachAudio(
         }
     }
 
-    /** Plays the section chirp, if the verdict has one. */
-    fun chirp(verdict: Verdict) {
+    /** Plays the section chirp, if the verdict has one; a streak reward is played in its place. */
+    fun chirp(verdict: Verdict, reward: StreakReward? = null) {
         if (!running || paused || !routeOk()) return   // never trust the flag alone: the route callback can lag
-        val clip = when (verdict) {
+        val clip = when (reward) {
+            StreakReward.FIVE -> ToneSynth.streakFive()
+            StreakReward.TEN -> ToneSynth.streakTen()
+            null -> null
+        } ?: when (verdict) {
             Verdict.POSITIVE -> ToneSynth.chirpPositive()
             Verdict.NEGATIVE -> ToneSynth.chirpNegative()
             Verdict.NONE -> return
@@ -241,7 +245,7 @@ class CoachAudio(
         gain = gainPercent.coerceIn(0, 100) / 100f
         val token = generation
         listOf(0L to ToneSynth.tick(false), 500L to ToneSynth.tick(true), 1200L to ToneSynth.chirpPositive(),
-            2200L to ToneSynth.chirpNegative()).forEach { (delay, clip) -> scheduleSound(delay) { if (token == generation && routeOk()) playClip(clip) } }
+            2200L to ToneSynth.chirpNegative(), 3200L to ToneSynth.streakFive(), 4400L to ToneSynth.streakTen()).forEach { (delay, clip) -> scheduleSound(delay) { if (token == generation && routeOk()) playClip(clip) } }
     }
 
     /** Practice preview uses the same focus/route gate and cancellation as an active set. */

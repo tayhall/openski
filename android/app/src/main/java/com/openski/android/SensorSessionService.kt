@@ -1278,7 +1278,7 @@ class SensorSessionService : Service() {
         val target = coachState.target ?: return
         val countInMs = (COUNT_IN_BEATS * target.beatSeconds * 1000).toLong()
         val counting = coachSettings.metronome && coachSettings.countIn && SystemClock.elapsedRealtime() - coachStartedAt < countInMs
-        if (coachSettings.chirps && !counting && !coachState.paused) coachAudio?.chirp(verdict.verdict)
+        if (coachSettings.chirps && !counting && !coachState.paused) coachAudio?.chirp(verdict.verdict, verdict.reward)
         publishCoach(coachState.copy(last = verdict))
     }
 

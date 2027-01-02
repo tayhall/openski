@@ -35,6 +35,13 @@ object ToneSynth {
     /** Two falling notes in a lower register: the last few turns did not. */
     fun chirpNegative(): ShortArray = concat(tone(660.0, 110, 10), tone(440.0, 110, 10))
 
+    /** Four quick rising notes: 5 good turn cycles in a row. */
+    fun streakFive(): ShortArray = concat(tone(784.0, 70, 6), tone(988.0, 70, 6), tone(1175.0, 70, 6), tone(1568.0, 220, 20))
+
+    /** The same climb, then a higher double note: 10 good turn cycles, and every 10 after. */
+    fun streakTen(): ShortArray = concat(streakFive(), tone(1319.0, 70, 6), tone(1568.0, 70, 6), tone(2093.0, 90, 8),
+        tone(1568.0, 60, 6), tone(2093.0, 320, 30))
+
     /** Three rising notes, longer than a chirp: the run has started. */
     fun startChime(): ShortArray = concat(tone(660.0, 140, 12), tone(880.0, 140, 12), tone(1175.0, 220, 14))
 

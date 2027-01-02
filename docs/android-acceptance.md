@@ -36,7 +36,7 @@ Automatic alignment is approximate. Matching live samples estimates each boot's 
 
 The JVM tests cover the judgement, sounds, settings and demo feed. These cover what only a phone can show. Use Bluetooth earbuds or a helmet speaker unless a step says otherwise.
 
-1. Open Boots > Coaching, tap Play test sounds. Expect a tick, a higher accent tick, a rising chirp, then a falling chirp, at a comfortable volume. Try the Volume setting at 30% and 90%.
+1. Open Boots > Coaching, tap Play test sounds. Expect a tick, a higher accent tick, a rising chirp, then a falling chirp, then the two streak rewards (5 turn cycles, then the longer one for 10), at a comfortable volume. Try the Volume setting at 30% and 90%.
 2. Tap Try with demo boots. Expect ticks at the target beat and, after about eight turns, a rising chirp, then later a falling chirp as the demo drifts off target.
 3. Lock the phone and put it in a pocket. Expect the ticks to carry on for at least two minutes and the notification to stay.
 4. Switch the earbuds off mid-run. Expect the ticks to stop, no sound from the phone speaker, and the notification "Coaching paused: earbuds disconnected". Switch them back on and expect coaching to resume.
