@@ -48,12 +48,12 @@ object GpxCodec {
     )
 
     /** A namespace-aware factory with every hardening switch the platform accepts, and the names of those it refused. */
-    internal fun factory(): Pair<DocumentBuilderFactory, List<String>> {
-        val factory = DocumentBuilderFactory.newInstance()
+    internal fun factory(factory: DocumentBuilderFactory = DocumentBuilderFactory.newInstance()): Pair<DocumentBuilderFactory, List<String>> {
         factory.isNamespaceAware = true
         factory.isExpandEntityReferences = false
-        factory.isXIncludeAware = false
         val refused = ArrayList<String>()
+        // Android has no XInclude at all and throws when asked to turn it off.
+        try { factory.isXIncludeAware = false } catch (_: UnsupportedOperationException) { refused.add("XInclude") }
         for ((feature, value) in HARDENING) {
             try { factory.setFeature(feature, value) } catch (_: Exception) { refused.add(feature) }
         }

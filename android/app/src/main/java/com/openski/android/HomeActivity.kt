@@ -25,6 +25,7 @@ class HomeActivity : Activity() {
     private var practiceAttempts = emptyList<Attempt>()
     private var practiceError: String? = null
     private var lastRun: Pair<HistoryRow, Boolean>? = null
+    private var season: SeasonStats? = null
     private var practiceLoading = true
     private val practiceIo = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var onboardingStep = 0
@@ -83,11 +84,14 @@ class HomeActivity : Activity() {
                 }
                 attempts to latest
             }
+            // Read apart from practice: a day that cannot be read must not hide the practice history, or the reverse.
+            val skiing = runCatching { LocalSessionStore(this).use(SeasonSource::load) }.getOrNull()
             runOnUiThread {
                 if (!isDestroyed) {
                     loaded.onSuccess { practiceAttempts = it.first; lastRun = it.second; practiceError = null; hasLoaded = true }
                         .onFailure { practiceError = "Could not load practice history. Your saved history has been kept." }
                     practiceLoading = false
+                    season = skiing
                     render()
                 }
             }
@@ -473,11 +477,14 @@ class HomeActivity : Activity() {
     // Progress ------------------------------------------------------------------------------------------
 
     private fun progress() = page {
+        season?.let { SeasonCards.add(this, this@HomeActivity, it) { day ->
+            startActivity(Intent(this@HomeActivity, SkiDayActivity::class.java).putExtra(SkiDayActivity.EXTRA_DAY, day))
+        } } ?: add(t("Your ski days could not be read.", Snow.Type.BODY, Snow.INK_SOFT), bottom = 16)
+        add(t("Practice", Snow.Type.DISPLAY), bottom = 10)
         addView(historyButton(), LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END; bottomMargin = Snow.dp(this@HomeActivity, 4) })
         val progress = practice(demoProgress)
         sourcePicker()
         val now = System.currentTimeMillis()
-        add(t("Progress", Snow.Type.HERO), bottom = 16)
         val stats = LinearLayout(this@HomeActivity)
         fun stat(value: String, label: String) = Snow.card(this@HomeActivity, 16).apply {
             addView(t(value, Snow.Type.DISPLAY)); addView(t(label, Snow.Type.BODY, Snow.INK_SOFT))
@@ -502,13 +509,13 @@ class HomeActivity : Activity() {
         }
         add(scores, bottom = 20)
         val recent = practiceAttempts.filter { it.demo == demoProgress }.sortedByDescending { it.timeMs }.take(5)
-        add(t(if (demoProgress) "Recent demos" else "Recent practice", Snow.Type.DISPLAY), bottom = 10)
         add(t("Your plan", Snow.Type.DISPLAY), bottom = 8)
         add(t("Goal: ${store.goal?.title ?: "not set"}\nStarting piste: ${store.experience.startsOn.title}", Snow.Type.BODY), bottom = 12)
         add(Snow.button(this@HomeActivity, "Change goal", Snow.ButtonKind.SECONDARY) {
             pickedGoal = store.goal; pickedExperience = store.experience; onboardingStep = 0
             store.goal = null; render()
         }, bottom = 20)
+        add(t(if (demoProgress) "Recent demos" else "Recent practice", Snow.Type.DISPLAY), bottom = 10)
         if (recent.isEmpty()) add(t("Finish a drill and it will show up here.", Snow.Type.BODY, Snow.INK_SOFT))
         recent.forEach { attempt ->
             val drillTitle = Programme.drill(attempt.drillId)?.title ?: attempt.drillId

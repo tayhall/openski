@@ -141,4 +141,18 @@ class GpxCodecTest {
         assertNull(f.speedMps)
         assertNull(f.verticalAccuracyM)
     }
+
+    // Android's factory does not override setXIncludeAware, so the base class throws; import failed on every phone.
+    @Test fun theHardenedFactorySurvivesAPlatformWithoutXInclude() {
+        val android = object : javax.xml.parsers.DocumentBuilderFactory() {
+            override fun newDocumentBuilder() = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            override fun setAttribute(name: String?, value: Any?) = throw IllegalArgumentException("unsupported")
+            override fun getAttribute(name: String?): Any = throw IllegalArgumentException("unsupported")
+            override fun setFeature(name: String?, value: Boolean) = throw javax.xml.parsers.ParserConfigurationException("unsupported")
+            override fun getFeature(name: String?) = false
+            override fun setXIncludeAware(state: Boolean) = throw UnsupportedOperationException("not supported on Android")
+        }
+        val (_, refused) = GpxCodec.factory(android)
+        assertTrue(refused.toString(), "XInclude" in refused)
+    }
 }
