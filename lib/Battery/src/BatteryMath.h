@@ -32,7 +32,7 @@ inline bool lowBatteryHold(float volts, bool currentlyHolding) {
 // which in practice means it is charging, or the sense pin no longer reads a cell at all (so a board with
 // no cell fitted is never stuck asleep). The thresholds are placeholders until a discharge curve is logged.
 inline constexpr float kShutdownBelowVolts = 3.3f;
-inline constexpr float kResumeAtVolts = 3.8f;
+inline constexpr float kResumeAtVolts = 3.5f;  // a cold cell may never rest at 3.8 V until it is charged
 inline constexpr int kShutdownReadings = 3;
 
 // Consecutive low readings including this one.

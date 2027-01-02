@@ -15,7 +15,7 @@ class DemoCoachFeed(private val target: CoachTarget, private val blockSize: Int 
     fun next(): DemoStep {
         val onTarget = (n / blockSize) % 2 == 0
         val wobble = WOBBLE[n % WOBBLE.size]
-        val beatMs = (target.beatSeconds * 1000 * (if (onTarget) 1.0 + wobble / 40 else 1.5)).toLong()
+        val beatMs = (target.beatSeconds * 1000 * (if (onTarget) 1.0 + wobble / 40 else 1.7)).toLong()
         val depth = target.depthDegrees * (if (onTarget) 1.0 + wobble / 30 else 0.65)
         clockMs += beatMs
         val positive = n % 2 == 0

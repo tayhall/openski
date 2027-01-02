@@ -44,6 +44,9 @@ class SensorSessionService : Service() {
     private val rssiLevels = mutableMapOf<String, Pair<Int,Long>>()
     private val lastSampleTime = mutableMapOf<String, Long>()
     private val flashRetries = mutableMapOf<String, Int>()
+    private val flashFailedAt = mutableMapOf<String, Long>()
+    private fun mayRetry(side: String) = DownloadRule.mayStart(flashRetries[side] ?: 0,
+        SystemClock.elapsedRealtime() - (flashFailedAt[side] ?: 0L))
     /** Boots last seen in production mode (from state frames and recorder responses); sticky until a frame says otherwise. */
     private val productionSides = mutableSetOf<String>()
     private val captures = mutableMapOf<String, SensorCapture>()
@@ -408,7 +411,7 @@ class SensorSessionService : Service() {
             if (runSessionId == null) return false
             val own = runCaptures.filter { it.side !in without }
             return storageFailed || recoveryPaused || own.any { it.state == "lost" } ||
-                own.any { it.state != "erased" && it.state != "unavailable" && (flashRetries[it.side] ?: 0) >= 3 }
+                own.any { it.state != "erased" && it.state != "unavailable" && (flashRetries[it.side] ?: 0) >= 5 }   // three quick tries and two slow ones
         }
         override fun earbudsReady() = CoachAudio(this@SensorSessionService, {}, {}).headphonesConnected() ||
             CoachSettingsStore(this@SensorSessionService).settings.allowPhoneSpeaker
@@ -478,7 +481,7 @@ class SensorSessionService : Service() {
                 RunPhase.RUNNING -> { if (++runTicks % 10 == 0) { ensureForeground(); refreshRunCaptures() } }
                 RunPhase.SAVING -> { refreshRunCaptures(); if (++runTicks % 10 == 0) ensureForeground() }
                 RunPhase.DONE, RunPhase.READY -> {
-                    if (state.phase == RunPhase.DONE) rememberRunEnd(state.message)
+                    if (state.phase == RunPhase.DONE) rememberRunEnd(state.message.ifEmpty { runStopNote })
                     runFinished(); return
                 }
                 else -> Unit
@@ -939,7 +942,7 @@ class SensorSessionService : Service() {
     }
 
     private fun beginDownload(side: String, capture: SensorCapture, state: RecorderStatus) {
-        if (recoveryPaused || storageFailed || (flashRetries[side] ?: 0) >= 3) return
+        if (recoveryPaused || storageFailed || !mayRetry(side)) return
         if (state.storageError) { reportStatus(side, "Sensor storage error · flash retained"); return }
         if (state.samples == 0 && !state.hasSession && !state.recording) {
             store.updateCapture(capture.id, "erased")
@@ -1020,13 +1023,14 @@ class SensorSessionService : Service() {
     private fun retryFlash(side: String, message: String) {
         val attempts = (flashRetries[side] ?: 0) + 1
         flashRetries[side] = attempts
+        flashFailedAt[side] = SystemClock.elapsedRealtime()
         val capture = captures[side]
         capture?.let { logEvent(it.sessionId, "$side upload retry $attempts: $message") }
         if (capture != null) store.updateCapture(capture.id, "pending", recorderStates[side]?.samples ?: capture.expected,
             recorderStates[side]?.dropped ?: capture.dropped, message)
         invalidate(side)
         clients.remove(side)?.disconnect()
-        reportStatus(side, if (attempts >= 3) "$message · tap Copy recordings off boots to retry" else message)
+        reportStatus(side, if (attempts >= 3) "$message · trying again each minute, or tap Copy recordings off boots" else message)
         // Restore the live link even if automatic recovery has reached its retry limit.
         scheduleReconnect(side)
         settleForeground()
@@ -1168,6 +1172,9 @@ class SensorSessionService : Service() {
         runController.setOnSnowMode(production); runListener?.invoke(runState())
     }
 
+    /** Why the service itself ended the run, if it did. */
+    private var runStopNote = ""
+
     /** Keeps why a run ended, so the reason survives the summary being closed. Empty for a normal finish. */
     private fun rememberRunEnd(message: String) {
         if (message.isNotEmpty()) Log.w("OpenSkiRun", "run ended: $message")
@@ -1176,6 +1183,7 @@ class SensorSessionService : Service() {
     }
 
     private fun runFinished() {
+        runStopNote = ""
         phoneAltitude.stop()
         if (runStartedMonitoring) { monitoring = false; runStartedMonitoring = false }
         if (runController.phase() != RunPhase.RUNNING) { runSessionId = null }
@@ -1661,13 +1669,18 @@ class SensorSessionService : Service() {
             }
             if (now - lastInfoPoll > 15_000) {
                 lastInfoPoll = now
-                clients.keys.toList().forEach { if (recorderSupported[it] == true && (flashRetries[it] ?: 0) < 3) requestInfo(it) }
+                clients.keys.toList().forEach { if (recorderSupported[it] == true && mayRetry(it)) requestInfo(it) }
             }
             if (now - lastStorageCheck > 30_000) {
                 lastStorageCheck = now
                 if (activeSessionId != null && StatFs(filesDir.absolutePath).availableBytes < 10L * 1024 * 1024) {
-                    stopRecording(endBurst = false)
-                    listener?.onRecordingChanged(null, "Recording stopped · phone storage is low")
+                    if (runController.phase() == RunPhase.RUNNING) {
+                        runStopNote = "Run stopped: phone storage is low. Free some space."
+                        stopRun()
+                    } else {
+                        stopRecording(endBurst = false)
+                        listener?.onRecordingChanged(null, "Recording stopped · phone storage is low")
+                    }
                 }
             }
             if (foreground && !storageFailed) updateNotification(notificationText())

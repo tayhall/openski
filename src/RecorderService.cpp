@@ -5,7 +5,11 @@
 
 #include <Arduino.h>
 #include <FS.h>
+#include <Preferences.h>
 #include <SPIFFS.h>
+#include <esp_system.h>
+
+#include "StorageRule.h"
 #include <esp_partition.h>
 #include <math.h>
 #include <string.h>
@@ -177,7 +181,20 @@ void begin() {
     return;
   }
 
-  storageReady = SPIFFS.begin(true);
+  // Never SPIFFS.begin(true) outright: a power dip during a write would then wipe a run not yet copied.
+  Preferences health;
+  const bool remembered = health.begin("openski-fs", false);
+  storageReady = SPIFFS.begin(false);
+  if (!storageReady && remembered) {
+    uint8_t failures = health.getUChar("fails", 0);
+    if (esp_reset_reason() == ESP_RST_POWERON && failures < 255) health.putUChar("fails", ++failures);
+    if (transfer::mayFormatStorage(health.getBool("mounted", false), failures)) storageReady = SPIFFS.begin(true);
+  }
+  if (storageReady && remembered) {
+    health.putBool("mounted", true);
+    health.putUChar("fails", 0);
+  }
+  if (remembered) health.end();
   if (!storageReady) {
     Serial.println("Recorder unavailable: could not mount flash filesystem");
     return;

@@ -127,9 +127,11 @@ class Coach(private val target: CoachTarget, windowSize: Int = DEFAULT_WINDOW) {
         val meanBeat = beats.average()
         val peaks = events.map { abs(it.peakRollDegrees.toDouble()) }
         val meanDepth = peaks.average()
-        val tempo = DrillScoring.closeness(meanBeat, target.beatSeconds, target.beatSeconds * 0.5)
+        // Wider than the drills allow: terrain sets the rhythm on snow.
+        val tempo = DrillScoring.closeness(meanBeat, target.beatSeconds, target.beatSeconds * 0.65)
         val steadiness = DrillScoring.steadiness(beats)
-        val depth = DrillScoring.closeness(meanDepth, target.depthDegrees, target.depthDegrees * 0.6)
+        // Only too little edge counts against: rolling further than the drill's depth is not a fault.
+        val depth = DrillScoring.closeness(minOf(meanDepth, target.depthDegrees), target.depthDegrees, target.depthDegrees * 0.6)
         val positives = events.filter { it.positive }.map { abs(it.peakRollDegrees.toDouble()) }
         val negatives = events.filterNot { it.positive }.map { abs(it.peakRollDegrees.toDouble()) }
         val balance = if (positives.isEmpty() || negatives.isEmpty()) null

@@ -40,6 +40,14 @@ class CompactDownloadTest {
         assertEquals(RecorderCommand.DOWNLOAD, DownloadRule.opcode(3))
     }
 
+    @Test fun threeFailuresSlowTheRetriesButNeverStopThem() {
+        assertEquals(true, DownloadRule.mayStart(0, 0))
+        assertEquals(true, DownloadRule.mayStart(2, 0))
+        assertEquals(false, DownloadRule.mayStart(3, 59_999))
+        assertEquals(true, DownloadRule.mayStart(3, 60_000))
+        assertEquals(true, DownloadRule.mayStart(40, 60_000))
+    }
+
     @Test fun theCompactDownloadHasItsOwnCommand() {
         assertArrayEquals(byteArrayOf(5, 1, 2, 0, 0), RecorderCommand.bytes(RecorderCommand.DOWNLOAD, 513))
         assertArrayEquals(byteArrayOf(11, 1, 2, 0, 0), RecorderCommand.bytes(RecorderCommand.DOWNLOAD_COMPACT, 513))

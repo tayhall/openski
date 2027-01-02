@@ -36,7 +36,7 @@ Automatic alignment is approximate. Matching live samples estimates each boot's 
 
 The JVM tests cover the judgement, sounds, settings and demo feed. These cover what only a phone can show. Use Bluetooth earbuds or a helmet speaker unless a step says otherwise.
 
-1. Open Boots > Coaching, tap Play test sounds. Expect a tick, a higher accent tick, a rising chirp, then a falling chirp, then the two streak rewards (5 turn cycles, then the longer one for 10), at a comfortable volume. Try the Volume setting at 30% and 90%.
+1. Open Boots > Coaching, tap Play test sounds. Expect a tick, a higher accent tick, a rising chirp, then a falling chirp, then the two streak rewards (5 turn cycles, then the longer one for 10), at a comfortable volume. The run start and end sounds are three separate beeps, unlike any chirp or reward. Try the Volume setting at 30% and 90%.
 2. Tap Try with demo boots. Expect ticks at the target beat and, after about eight turns, a rising chirp, then later a falling chirp as the demo drifts off target.
 3. Lock the phone and put it in a pocket. Expect the ticks to carry on for at least two minutes and the notification to stay.
 4. Switch the earbuds off mid-run. Expect the ticks to stop, no sound from the phone speaker, and the notification "Coaching paused: earbuds disconnected". Switch them back on and expect coaching to resume.
@@ -302,3 +302,9 @@ With both boots on: each shows connected, its mode, zeroed state and build; a bo
 
 - With the updated boot and app, save a recording with a good spell of movement. It should reach "erased" as before; note the copy time and compare it with the 25-minute run of 2 January 2027.
 - With the updated app and a boot on older software, a recording still downloads (the app falls back to the plain request).
+
+## Field-trial hardening (not yet run on hardware)
+
+- Fill the phone below 10 MB free during a run: the run should stop itself and the Run screen should say why.
+- Force three failed copies (walk out of range): the app should keep trying once a minute and save when back.
+- Cold-soak a charged boot, record, and check it does not stay asleep.

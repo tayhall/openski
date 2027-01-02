@@ -130,6 +130,9 @@ class TransferValidator(val expected: Int) {
 
 /** Which download to ask a boot for. */
 object DownloadRule {
+    /** Three quick tries, then one a minute for as long as the boot is connected: a copy is never given up on. */
+    fun mayStart(failedAttempts: Int, sinceLastFailureMs: Long) = failedAttempts < 3 || sinceLastFailureMs >= 60_000
+
     /** The compact one first; after any failed attempt the plain one, so a fault in it cannot keep data on the boot. */
     fun opcode(failedAttempts: Int) =
         if (failedAttempts == 0) RecorderCommand.DOWNLOAD_COMPACT else RecorderCommand.DOWNLOAD

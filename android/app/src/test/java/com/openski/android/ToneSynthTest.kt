@@ -44,6 +44,13 @@ class ToneSynthTest {
         assertTrue(crossings(up) > crossings(down))
     }
 
+    @Test fun theRunChimesArePulsesSoTheyCannotBeMistakenForAReward() {
+        listOf(ToneSynth.startChime(), ToneSynth.endChime()).forEach { chime ->
+            val gap = ToneSynth.SAMPLE_RATE * 200 / 1000   // inside the first silence
+            assertTrue((gap until gap + 1000).all { chime[it].toInt() == 0 })
+        }
+    }
+
     @Test fun accentTickIsHigherThanThePlainTick() {
         assertTrue(crossings(ToneSynth.tick(true)) > crossings(ToneSynth.tick(false)))
     }

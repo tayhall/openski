@@ -42,11 +42,16 @@ object ToneSynth {
     fun streakTen(): ShortArray = concat(streakFive(), tone(1319.0, 70, 6), tone(1568.0, 70, 6), tone(2093.0, 90, 8),
         tone(1568.0, 60, 6), tone(2093.0, 320, 30))
 
-    /** Three rising notes, longer than a chirp: the run has started. */
-    fun startChime(): ShortArray = concat(tone(660.0, 140, 12), tone(880.0, 140, 12), tone(1175.0, 220, 14))
+    /** Two low beeps then a higher one: the run has started. Spaced, unlike every chirp and reward. */
+    fun startChime(): ShortArray = pulses(523.0, 523.0, 784.0)
 
-    /** Three falling notes, longer than a chirp: the run is over and is being saved. */
-    fun endChime(): ShortArray = concat(tone(1175.0, 140, 12), tone(880.0, 140, 12), tone(660.0, 220, 14))
+    /** Two higher beeps then a low one: the run is over and is being saved. */
+    fun endChime(): ShortArray = pulses(784.0, 784.0, 523.0)
+
+    private fun pulses(first: Double, second: Double, last: Double): ShortArray {
+        val gap = ShortArray(SAMPLE_RATE * 90 / 1000)
+        return concat(tone(first, 170, 12), gap, tone(second, 170, 12), gap, tone(last, 400, 20))
+    }
 }
 
 /**

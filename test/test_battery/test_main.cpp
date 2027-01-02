@@ -89,8 +89,8 @@ void test_implausible_readings_never_count_towards_shutdown() {
 void test_resume_needs_a_charged_cell_or_no_cell() {
   using namespace openski::battery;
   TEST_ASSERT_FALSE(resumeFromShutdown(3.3f));
-  TEST_ASSERT_FALSE(resumeFromShutdown(3.79f));
-  TEST_ASSERT_TRUE(resumeFromShutdown(3.8f));
+  TEST_ASSERT_FALSE(resumeFromShutdown(3.49f));
+  TEST_ASSERT_TRUE(resumeFromShutdown(3.5f));
   TEST_ASSERT_TRUE(resumeFromShutdown(0.1f));  // not a cell: never stay asleep
 }
 

@@ -6,6 +6,19 @@ import org.junit.Test
 class CoachTest {
     private val target = CoachTarget(beatSeconds = 2.0, depthDegrees = 20.0)
 
+    @Test fun edgingHarderThanTheTargetIsNotAFault() {
+        val coach = Coach(target)
+        val verdict = (0 until 4).map { coach.onEvent(event(it + 1, 10_000L + it * 2000, it % 2 == 0, 45.0)) }[3]!!
+        assertEquals(100, verdict.depth)
+        assertEquals(Verdict.POSITIVE, verdict.verdict)
+    }
+
+    @Test fun aSlowerTurnOnARealSlopeStillPasses() {
+        val coach = Coach(target)
+        val verdict = (0 until 4).map { coach.onEvent(event(it + 1, 10_000L + it * 2500, it % 2 == 0, 20.0)) }[3]!!
+        assertEquals(Verdict.POSITIVE, verdict.verdict)
+    }
+
     private fun event(sequence: Int, startMs: Long, positive: Boolean, peak: Double = 20.0, outside: Boolean = false) =
         SkiEvent(sequence, startMs, 1800, (if (positive) peak else -peak).toFloat(), 100f, 15f,
             positive, outside, false, false)
@@ -40,7 +53,7 @@ class CoachTest {
     }
 
     @Test fun tooFastAndTooSlowAreNegative() {
-        assertEquals(Verdict.NEGATIVE, feed(Coach(target), even(4, 1000), List(4) { 20.0 })[3]!!.verdict)
+        assertEquals(Verdict.NEGATIVE, feed(Coach(target), even(4, 800), List(4) { 20.0 })[3]!!.verdict)
         assertEquals(Verdict.NEGATIVE, feed(Coach(target), even(4, 3300), List(4) { 20.0 })[3]!!.verdict)
     }
 
