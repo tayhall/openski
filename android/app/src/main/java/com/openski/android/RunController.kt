@@ -45,7 +45,9 @@ interface RunBoots {
     fun modeChangePending(side: String): Boolean = false
     fun zero(side: String)
     /** Starts the phone session (which starts each boot's recorder) and coaching. Null if it started, otherwise the reason it could not. */
-    fun beginSession(demo: Boolean): String?
+    fun beginSession(demo: Boolean, restart: Boolean): String?
+    /** Why the piece just begun has no coaching sounds, or null when it has them. */
+    fun coachingProblem(): String? = null
     /** Stops the phone session and coaching; the existing recovery then saves the boots' flash. */
     fun endSession()
     /** Percent of this boot's flash downloaded, or null when nothing is downloading. */
@@ -393,8 +395,8 @@ class RunController(
     }
 
     /** Starts recording the next piece. Returns why it could not, or null once it is running. */
-    private fun beginPiece(nowMs: Long): String? {
-        boots.beginSession(demo)?.let { return it }
+    private fun beginPiece(nowMs: Long, restart: Boolean = false): String? {
+        boots.beginSession(demo, restart)?.let { return it }
         val settings = coach().normalised()
         sink.started(RunStartInfo(nowMs, demo, settings.target(), settings.targetLabel(), settings.windowSize,
             settings.coachBoot.name, modeBefore, gps = gpsOn))
@@ -402,7 +404,7 @@ class RunController(
         firstTurnAt = null; lastTurnAt = null; gaps.clear()
         continuing = false
         phase = RunPhase.RUNNING
-        message = ""
+        message = boots.coachingProblem()?.let { "Recording without coaching sounds: $it" } ?: ""
         return null
     }
 
@@ -443,7 +445,7 @@ class RunController(
             return
         }
         if (!demo && SIDES.none { boots.connected(it) }) return   // wait for a boot to come back
-        val problem = beginPiece(nowMs) ?: return
+        val problem = beginPiece(nowMs, restart = true) ?: return
         finish(nowMs, saved = true, message = "Recording did not restart: $problem")
     }
 

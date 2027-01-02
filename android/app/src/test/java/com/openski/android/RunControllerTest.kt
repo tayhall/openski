@@ -15,6 +15,9 @@ class RunControllerTest {
         var earbuds = true
         var storage = true
         var beginReason: String? = null
+        var silentReason: String? = null
+        val restarts = mutableListOf<Boolean>()
+        override fun coachingProblem() = silentReason
         val refuseMode = mutableSetOf<String>()
         var saved = false
         var failed = false
@@ -40,7 +43,10 @@ class RunControllerTest {
             return true
         }
         override fun zero(side: String) { calls.add("zero $side") }
-        override fun beginSession(demo: Boolean): String? { if (beginReason == null) calls.add("begin demo=$demo"); return beginReason }
+        override fun beginSession(demo: Boolean, restart: Boolean): String? {
+            restarts.add(restart)
+            if (beginReason == null) calls.add("begin demo=$demo"); return beginReason
+        }
         override fun endSession() { calls.add("end") }
         override fun saveProgress(side: String) = progress[side]
         val unsaved = mutableSetOf<String>()
@@ -374,6 +380,16 @@ class RunControllerTest {
         assertEquals(RunPhase.RUNNING, run.phase())
         at(1225.0, t0 + 9000)
         assertEquals(RunPhase.SAVING, run.phase())
+    }
+
+    @Test fun theNextPieceRecordsWithoutCoachingAndSaysSo() {
+        val t0 = startAndZero()
+        at(1000.0, t0 + 1000); at(1020.0, t0 + 2000)
+        boots.saved = true; boots.silentReason = "Connect earbuds"
+        run.tick(t0 + 3000)
+        assertEquals(RunPhase.RUNNING, run.phase())
+        assertEquals("Recording without coaching sounds: Connect earbuds", run.state(t0 + 3000).message)
+        assertEquals(listOf(false, true), boots.restarts)
     }
 
     @Test fun stopDuringAnAutomaticUploadFinishesWithoutRestarting() {

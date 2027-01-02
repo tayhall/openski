@@ -217,6 +217,7 @@ class RunActivity : Activity() {
                 startActivity(Intent(this, SkiDayActivity::class.java).reuseIfOpen())
             }, bottom = 12)
         }
+        prefs.getString(SensorSessionService.LAST_RUN_NOTE, null)?.let { column.add(t(it, Snow.Type.BODY, Snow.INK_SOFT), bottom = 12) }
         column.add(t(GestureSyncPrompts.READY, Snow.Type.STRONG), bottom = 12)
         val status = Snow.card(this, 18)
         RunController.SIDES.forEachIndexed { index, side ->

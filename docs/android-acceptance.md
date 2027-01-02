@@ -155,6 +155,12 @@ The parser hardening in `GpxCodec` is unit-tested on the JDK only. Android's DOM
 3. Import a file over 20 MB: refused as too large, no crash or long freeze.
 4. Import a real GPX of your own from another app or watch: a day with source "imported GPX" appears with the file's track name, its first and last point times, and runs and lifts that look right against what you skied; the message gives the points imported and skipped.
 
+## Long recording upload
+
+On 2 January 2027 (build 19, right boot only) a 25 minute piece copied and was checked, then reported lost because erasing the boot took longer than the app waited, and the run did not restart. Fixed afterwards; recheck on the hardware:
+
+- [ ] A run left for more than 25 minutes uploads, erases and records the next piece by itself. Note how long the upload and the erase take.
+
 ## Season view, day map and height chart
 
 Seen on the emulator on 2 January 2027 with made-up GPX days and a downloaded Les Deux Alpes map: GPX import, the season totals on Progress, the height chart and the track over the pistes. On a phone:

@@ -4,6 +4,7 @@ import android.app.*
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Intent
+import android.util.Log
 import android.os.*
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -326,6 +327,7 @@ class SensorSessionService : Service() {
     private var gpsTracking = false
     private val gps by lazy { GpsListener(this) { fix -> phoneAltitude.onFix(fix); runController.onFix(fix) } }
     private val phoneAltitude by lazy { PhoneAltitude(this) }
+    private var silentPiece: String? = null
     private val runBoots = object : RunBoots {
         override fun connected(side: String) = clients[side]?.isReady == true
         override fun productionMode(side: String): Boolean? = if (clients[side]?.isReady == true && side in modeSeen && !modeRequests.pending(side, SystemClock.elapsedRealtime())) side in productionSides else null
@@ -340,7 +342,9 @@ class SensorSessionService : Service() {
             zeroTracker.requested(side, System.currentTimeMillis())
             clients[side]?.command(RecorderCommand.ZERO)
         }
-        override fun beginSession(demo: Boolean): String? {
+        override fun coachingProblem() = silentPiece
+        override fun beginSession(demo: Boolean, restart: Boolean): String? {
+            silentPiece = null
             if (!demo && activeSessionId != null) return "A recording is already running. Stop it first."
             stopCoaching()  // a run supersedes any coaching already playing, including a demo, so synthetic turns cannot leak in
             runFullSides.clear()
@@ -364,8 +368,12 @@ class SensorSessionService : Service() {
             val chosen = when (coaching.coachBoot) { CoachBoot.LEFT -> "L"; CoachBoot.RIGHT -> "R"; CoachBoot.AUTO -> null }
             if (!demo && chosen != null && (clients[chosen]?.isReady != true || !zeroTracker.isZeroed(chosen))) coaching = coaching.copy(coachBoot = CoachBoot.AUTO)
             val problem = startCoaching(coaching, demo)
-            if (problem != null) {
-                // Coaching could not start (for example the earbuds went away): do not run without it.
+            if (problem != null && restart) {
+                // Mid-run, with the phone in a pocket: a missing sound (earbuds asleep) must not stop the recording.
+                Log.w("OpenSkiRun", "restarted without coaching: $problem")
+                silentPiece = problem
+            } else if (problem != null) {
+                // Coaching could not start (for example the earbuds went away): do not start a run without it.
                 if (demo) runSessionId?.let { store.finishSession(it, System.currentTimeMillis()) } else stopRecording(endBurst = false)
                 runSessionId = null
                 return problem
@@ -468,7 +476,10 @@ class SensorSessionService : Service() {
             when (state.phase) {
                 RunPhase.RUNNING -> { if (++runTicks % 10 == 0) { ensureForeground(); refreshRunCaptures() } }
                 RunPhase.SAVING -> { refreshRunCaptures(); if (++runTicks % 10 == 0) ensureForeground() }
-                RunPhase.DONE, RunPhase.READY -> { runFinished(); return }
+                RunPhase.DONE, RunPhase.READY -> {
+                    if (state.phase == RunPhase.DONE) rememberRunEnd(state.message)
+                    runFinished(); return
+                }
                 else -> Unit
             }
             mainHandler.postDelayed(this, 500)
@@ -768,7 +779,7 @@ class SensorSessionService : Service() {
         if (waits.containsKey(side) || clients[side]?.isReady != true) return
         val timeout = Runnable { retryFlash(side, "Sensor command timed out; flash retained") }
         waits[side] = Wait(opcode, timeout, action)
-        if (clients[side]?.command(opcode) == true) mainHandler.postDelayed(timeout, 10_000)
+        if (clients[side]?.command(opcode) == true) mainHandler.postDelayed(timeout, FlashEraseRule.replyTimeoutMs(opcode))
         else { waits.remove(side); retryFlash(side, "Recorder unavailable; flash retained") }
     }
 
@@ -894,9 +905,10 @@ class SensorSessionService : Service() {
                 return
             }
             // An erase may have succeeded just before a disconnect. A verified copy stays on the phone.
-            store.updateCapture(capture.id, if (capture.state == "verified") "erased" else "lost",
-                capture.expected, capture.dropped, if (capture.state == "verified") "" else "Sensor no longer has this recording")
-            if (capture.state != "verified") logEvent(capture.sessionId, "$side sensor flash missing after reconnect; live samples retained")
+            val end = FlashEraseRule.stateWhenBootIsEmpty(capture.state, store.hasCommittedCopy(capture.id))
+            store.updateCapture(capture.id, end, capture.expected, capture.dropped,
+                if (end == "erased") "" else "Sensor no longer has this recording")
+            if (end == "lost") logEvent(capture.sessionId, "$side sensor flash missing after reconnect; live samples retained")
             captures.remove(side)
             listener?.onHistoryChanged()
         }
@@ -1140,6 +1152,13 @@ class SensorSessionService : Service() {
     fun setOnSnowMode(production: Boolean) {
         if (recordingActive() || transfers.isNotEmpty() || store.hasPendingRecovery()) return
         runController.setOnSnowMode(production); runListener?.invoke(runState())
+    }
+
+    /** Keeps why a run ended, so the reason survives the summary being closed. Empty for a normal finish. */
+    private fun rememberRunEnd(message: String) {
+        if (message.isNotEmpty()) Log.w("OpenSkiRun", "run ended: $message")
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(LAST_RUN_NOTE, message.takeIf { it.isNotEmpty() }
+            ?.let { "Last run, ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())}: $it" }).apply()
     }
 
     private fun runFinished() {
@@ -1778,5 +1797,6 @@ class SensorSessionService : Service() {
         const val CHANNEL_ID = "openski_recording"
         const val NOTIFICATION_ID = 107
         const val PREFS = "openski_sensor_assignments"
+        const val LAST_RUN_NOTE = "last_run_note"
     }
 }
