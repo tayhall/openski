@@ -49,7 +49,8 @@ class SkiDayActivity : Activity() {
     /** Everything the screen shows for one day, read on the io thread. */
     private class Loaded(val day: SkiDay?, val days: List<SkiDay>, val report: SkiDayReport?, val fixCount: Int,
                          val runTags: List<RunTag>, val resort: StoredResort?, val openDay: SkiDay?,
-                         val profile: List<ProfilePoint> = emptyList())
+                         val profile: List<ProfilePoint> = emptyList(), val track: List<GpsFix> = emptyList(),
+                         val spans: List<ProfileSpan> = emptyList(), val ways: List<ResortWay> = emptyList())
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -122,8 +123,9 @@ class SkiDayActivity : Activity() {
                         val end = day.endedAtMs ?: System.currentTimeMillis()
                         val boots = DayBootSource.forDay(store, day.startedAtMs, end, ProgressStore(this)::correctionForSide)
                         val report = SkiDayReport.build(fixes, map, boots)
-                        val profile = DayProfile.build(fixes, report.segments.map { ProfileSpan(it.segment.startMs, it.segment.endMs, it.kind) })
-                        Loaded(day, all, report, fixes.size, days.runTags(day.id), resort, open, profile)
+                        val spans = report.segments.map { ProfileSpan(it.segment.startMs, it.segment.endMs, it.kind) }
+                        Loaded(day, all, report, fixes.size, days.runTags(day.id), resort, open, DayProfile.build(fixes, spans),
+                            fixes.map { it.fix }, spans, map?.ways.orEmpty())
                     }
                 }
             } catch (e: Exception) {
@@ -234,6 +236,16 @@ class SkiDayActivity : Activity() {
         column.add(t(day.title, Snow.Type.DISPLAY))
         column.add(t("${dateText(day.startedAtMs)} · ${if (day.source == DaySource.GPX) "imported GPX" else "phone tracking"} · ${data.fixCount} fixes" +
             if (day.open) " · open" else "", Snow.Type.BODY, Snow.INK_SOFT), top = 2, bottom = 12)
+
+        // Where it went -----------------------------------------------------------------------------------
+        if (data.profile.size > 1) {
+            val where = Snow.card(this, 18)
+            where.add(DayMapView(this, data.track, data.spans, data.ways))
+            where.add(t(if (data.ways.isEmpty()) "Your track, north up · orange runs, blue lifts. Choose a resort map to see the pistes." else
+                "Your track, north up · thick orange runs · pistes in their colours · dashed lines are lifts, dark ones you rode. Map ${ResortRepository.ATTRIBUTION}.",
+                Snow.Type.CAPTION, Snow.INK_SOFT), top = 6)
+            column.add(where, bottom = 16)
+        }
 
         // The shape of the day ------------------------------------------------------------------------------
         if (data.profile.size > 1) {
