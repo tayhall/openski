@@ -33,7 +33,7 @@ class BleSensorClient(
     private var gatt: BluetoothGatt? = null
     private data class Operation(val start: (BluetoothGatt) -> Boolean, val optional: Boolean = false,
         val done: () -> Unit = {}, val rssi: Boolean=false, val mtu: Boolean=false,
-        val description: String="GATT operation")
+        val description: String="GATT operation", var refusals: Int = 0)
     private val queue = ArrayDeque<Operation>()
     private var current: Operation? = null
     private var ready = false
@@ -61,6 +61,8 @@ class BleSensorClient(
 
     fun disconnect() {
         handler.removeCallbacks(timeout)
+        handler.removeCallbacks(retry)
+        waitingToRetry = false
         queue.clear()
         current = null
         ready = false
@@ -82,14 +84,25 @@ class BleSensorClient(
 
     private fun enqueue(operation: Operation) { queue.addLast(operation); advance() }
     private fun advance() {
-        if (current != null) return
+        if (current != null || waitingToRetry) return
         val connection = gatt ?: return
         val next = queue.removeFirstOrNull() ?: return
         current = next
         handler.postDelayed(timeout, 10_000)
         val started = try { next.start(connection) } catch (_: SecurityException) { false }
-        if (!started) finish(false)
+        if (started) return
+        // Refused before anything was sent, usually because the stack is still busy: try the same one again shortly
+        // rather than drop the link, which ends a firmware transfer or a recording download.
+        if (next.refusals++ < 50) {
+            handler.removeCallbacks(timeout)
+            current = null
+            queue.addFirst(next)
+            waitingToRetry = true
+            handler.postDelayed(retry, 20)
+        } else finish(false)
     }
+    private var waitingToRetry = false
+    private val retry = Runnable { waitingToRetry = false; advance() }
     private fun finish(success: Boolean) {
         handler.removeCallbacks(timeout)
         val operation = current ?: return
@@ -117,7 +130,8 @@ class BleSensorClient(
                 @Suppress("DEPRECATION")
                 connection.writeCharacteristic(characteristic)
             } catch (_: SecurityException) { false }
-        }, description = name))
+        // A firmware block that fails is only a gap: the boot asks for it again. Dropping the link would not be.
+        }, optional = name == UPDATE_DATA_OPERATION, description = name))
         return true
     }
 
