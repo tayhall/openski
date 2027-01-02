@@ -19,6 +19,7 @@ class CoachSession(settings: CoachSettings, private val onVerdict: (side: String
     fun bootInUse(): String? = boot
 
     fun onEvent(side: String, event: SkiEvent) {
+        if (!isTurn(event.durationMs)) return
         if (boot == null) boot = side  // automatic: follow whichever boot sends a half-turn first
         if (side != boot) return
         lastStartMs?.let { if (bootClockDelta(it, event.startMs) > STOP_MS) streak.reset() }

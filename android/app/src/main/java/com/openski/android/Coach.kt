@@ -19,6 +19,12 @@ data class CoachTarget(val beatSeconds: Double, val depthDegrees: Double) {
 
 enum class Verdict { POSITIVE, NEGATIVE, NONE }
 
+/**
+ * False for a "half-turn" over 10 s: after a still spell a boot reports the first movement as one lasting a
+ * minute or more. It is kept in the record but not counted, sounded or judged.
+ */
+fun isTurn(durationMs: Int) = durationMs <= 10_000
+
 /** The outcome of one window of half-turns. Component scores run 0 to 100. */
 data class CoachVerdict(
     val verdict: Verdict,

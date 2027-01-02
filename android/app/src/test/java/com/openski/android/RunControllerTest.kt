@@ -467,6 +467,14 @@ class RunControllerTest {
         assertEquals(RunPhase.SAVING, run.state(t0 + 5000).phase)
     }
 
+    @Test fun aHalfTurnOverTenSecondsIsStoredButNotCounted() {
+        val t0 = startAndZero()
+        run.onHalfTurn("L", event(1).copy(durationMs = 65_535), t0 + 1000)
+        run.onHalfTurn("L", event(2), t0 + 3000)
+        assertEquals(1, run.state(t0 + 3000).turns["L"])
+        assertEquals(2, sink.turns.size)
+    }
+
     @Test fun eventsAndVerdictsReachTheSinkOnlyWhileRunning() {
         run.onHalfTurn("L", event(1), 0)                 // not started
         val t0 = startAndZero()

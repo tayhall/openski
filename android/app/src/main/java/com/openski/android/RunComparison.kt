@@ -63,10 +63,10 @@ object RunComparisons {
         val info = data.info
         val target = info?.let { CoachTarget(it.targetBeat, it.targetDepth) }
         val windowSize = (info?.windowSize ?: Coach.DEFAULT_WINDOW).coerceIn(Coach.MIN_WINDOW, Coach.MAX_WINDOW)
-        val side = chooseSide(info?.coachBoot, data.events, data.verdicts)
+        val side = chooseSide(info?.coachBoot, data.events.filter { isTurn(it.durationMs) }, data.verdicts)
         val mirror = if (side == "R") -1f else 1f
         // Half-turns are stored as the boot sent them; roll is mirrored into the skier frame on read.
-        val turns = data.events.filter { it.side == side }.map { Turn(it, it.peakRoll * mirror) }
+        val turns = data.events.filter { it.side == side && isTurn(it.durationMs) }.map { Turn(it, it.peakRoll * mirror) }
         val verdicts = data.verdicts.filter { it.side == side }.sortedBy { it.timeMs }
 
         val windows = mutableListOf<ComparisonWindow>()

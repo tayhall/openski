@@ -67,7 +67,7 @@ class SessionBootEvents(
             if (withRoll.isEmpty()) notes.add("no saved boot calibration, so no boot roll")
             // The same per-boot user offset the timeline (and so every movement) carries.
             fun offset(side: String) = if (side == "L") s.leftOffsetMs else s.rightOffsetMs
-            val halfTurns = a.data.run?.events.orEmpty().groupBy { it.side }.mapValues { (side, rows) -> rows.map { it.receivedMs + offset(side) } }
+            val halfTurns = a.data.run?.events.orEmpty().filter { isTurn(it.durationMs) }.groupBy { it.side }.mapValues { (side, rows) -> rows.map { it.receivedMs + offset(side) } }
             return SessionBootEvents(s.id, s.startedAtMs, s.endedAtMs ?: nowMs,
                 withRoll.associateWith { side -> a.detections[side]?.movements.orEmpty().map { it.startMs } },
                 withRoll.associateWith { side -> a.headingTurns[side].orEmpty().map { it.startMs } },

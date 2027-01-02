@@ -289,10 +289,11 @@ class RunController(
 
     fun onHalfTurn(side: String, event: SkiEvent, nowMs: Long) {
         if (phase != RunPhase.RUNNING) return
+        sink.halfTurn(side, event, nowMs)
+        if (!isTurn(event.durationMs)) return
         turns[side] = (turns[side] ?: 0) + 1
         if (firstTurnAt == null) firstTurnAt = nowMs
         lastTurnAt = nowMs
-        sink.halfTurn(side, event, nowMs)
     }
 
     fun onVerdict(side: String, verdict: CoachVerdict, nowMs: Long) {
