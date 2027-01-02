@@ -10,6 +10,7 @@
 #include <freertos/queue.h>
 
 #include "AppConfig.h"
+#include "Breadcrumb.h"
 #include "BatteryService.h"
 #include "ImuService.h"
 #include "RecorderService.h"
@@ -38,10 +39,12 @@ class FlashSink final : public update::Sink {
   }
   bool write(const uint8_t* data, size_t length) override {
     mbedtls_sha256_update_ret(&sha_, data, length);
+    breadcrumb::at("update flash", length);
     return Update.write(const_cast<uint8_t*>(data), length) == length;
   }
   bool verify(const uint8_t* signature, size_t length) override {
     uint8_t hash[32];
+    breadcrumb::at("update verify");
     mbedtls_sha256_finish_ret(&sha_, hash);
     mbedtls_pk_context key;
     mbedtls_pk_init(&key);
@@ -85,6 +88,7 @@ bool sensorProven() {
 void ack(uint8_t opcode, update::Result result) {
   uint8_t frame[update::kAckSize];
   update::encodeAck(opcode, result, session.received(), frame);
+  breadcrumb::at("update ack", session.received());
   if (send != nullptr) send(frame, sizeof(frame));
 }
 
@@ -141,6 +145,7 @@ void handleData(const Write& write) {
   const uint32_t offset = update::readU32(write.bytes);
   const size_t length = write.length - update::kDataHeaderSize;
   session.touch(millis());
+  breadcrumb::at("update data", offset);
   const update::Result result = session.data(offset, write.bytes + update::kDataHeaderSize, length);
   if (result != update::Result::kOk) {
     blocksSinceAck = 0;

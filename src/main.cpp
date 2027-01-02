@@ -1,5 +1,6 @@
 #include <Arduino.h>
 
+#include "Breadcrumb.h"
 #include "Diagnostics.h"
 #include "BatteryService.h"
 #include "BluetoothService.h"
@@ -23,6 +24,7 @@ void setup() {
 #endif
   openski::secrets::begin();  // before anything that reads Wi-Fi or OTA settings
   openski::diagnostics::begin();
+  openski::breadcrumb::recover();
   openski::trial::begin();
   openski::sleep::begin();
   openski::battery::begin();  // before the radio starts, so the first reading is not under Wi-Fi load
@@ -42,9 +44,13 @@ void setup() {
 #else
   openski::bluetooth::begin();
 #endif
+  openski::breadcrumb::watch();
 }
 
 void loop() {
+  namespace crumb = openski::breadcrumb;
+  crumb::feed(openski::updater::active());
+  crumb::at("samples");
   // Samples queue in the sensor while the loop is away, so each one goes through every consumer in turn.
   constexpr int kMaxSamplesPerLoop = 32;  // bounded so a long backlog cannot starve the radios
   for (int taken = 0; taken < kMaxSamplesPerLoop; ++taken) {
@@ -54,18 +60,30 @@ void loop() {
     openski::bluetooth::sampleTick();
     if (!fresh) break;
   }
+  crumb::at("magnetometer");
   openski::magnetometer::tick();
+  crumb::at("wifi");
   openski::wifi::tick();
+  crumb::at("ota");
   openski::ota::tick();
+  crumb::at("telemetry");
   openski::telemetry::tick();
+  crumb::at("bluetooth");
   openski::bluetooth::tick();
+  crumb::at("mode");
   openski::mode::tick();
+  crumb::at("updater");
   openski::updater::tick();
+  crumb::at("diagnostics");
   openski::diagnostics::tick();
+  crumb::at("battery");
   openski::battery::tick();
+  crumb::at("sleep");
   openski::sleep::tick();  // blocks while asleep
+  crumb::at("power");
   openski::power::tick();
   // Awake: 2 ms, which the polled MPU-6050 needs to catch every 100 Hz sample. Dozing: longer, so the chip can
   // light sleep while the LSM6DSOX queues samples.
+  crumb::at("delay");
   delay(openski::power::loopDelayMs());
 }

@@ -12,6 +12,7 @@
 #include "UnitIdentity.h"
 #include "BatteryService.h"
 #include "BluetoothService.h"
+#include "Breadcrumb.h"
 #include "ImuService.h"
 #ifdef OPENSKI_IMU_LSM6DSOX
 #include "Lsm6dsoxProfile.h"
@@ -248,7 +249,8 @@ void handleStatus() {
            "\"disconnections\":%lu,\"last_connected_ms\":%llu,"
            "\"last_disconnected_ms\":%llu,\"last_disconnect_reason\":%d},"
            "\"imu_samples\":%lu,\"imu_read_failures\":%lu,\"battery_voltage_v\":%s,"
-           "\"power_profile\":\"%s\"}",
+           "\"power_profile\":\"%s\","
+           "\"last_fault\":{\"reason\":%d,\"stage\":\"%s\",\"detail\":%lu}}",
            identity::hostname(), config::kBuildId,
            static_cast<unsigned long long>(esp_timer_get_time() / 1000ULL),
            static_cast<int>(esp_reset_reason()), static_cast<unsigned long>(ESP.getFreeHeap()), WiFi.RSSI(),
@@ -258,7 +260,8 @@ void handleStatus() {
            static_cast<unsigned long long>(ble.lastDisconnectedMs), ble.lastDisconnectReason,
            static_cast<unsigned long>(imu::monitor().stats().samples),
            static_cast<unsigned long>(imu::monitor().stats().readFailures), batteryVolts,
-           battery::brownoutBoot() ? "safe_after_brownout" : "normal");
+           battery::brownoutBoot() ? "safe_after_brownout" : "normal", breadcrumb::lastFault().reason,
+           breadcrumb::lastFault().stage, static_cast<unsigned long>(breadcrumb::lastFault().detail));
   server.send(200, "application/json", body);
 }
 
