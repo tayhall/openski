@@ -52,6 +52,12 @@ class BootsHubTest {
         assertEquals(false, BootsHub.controls(listOf(boot(noSensor = true))).zeroed)
     }
 
+    @Test fun theZeroTickNamesABootThatCouldNotBeZeroed() {
+        assertEquals("✓ Zeroed · tap to zero again", BootsHub.controls(listOf(boot(zeroed = true))).zeroedLabel)
+        assertEquals("✓ Zeroed · right boot has no sensor",
+            BootsHub.controls(listOf(boot(zeroed = true), boot("R", noSensor = true))).zeroedLabel)
+    }
+
     @Test fun connectIsOfferedWhileAPairedBootIsMissing() {
         assertEquals("Connect boots", BootsHub.controls(listOf(boot(), boot("R", connected = false))).connect)
         assertEquals(null, BootsHub.controls(listOf(boot(), boot("R"))).connect)

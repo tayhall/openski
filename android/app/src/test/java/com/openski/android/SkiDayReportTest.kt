@@ -13,6 +13,13 @@ class SkiDayReportTest {
     private val truthDescents = day.truth.filter { it.kind == SegmentKind.DESCENT }
     private val truthLifts = day.truth.filter { it.kind == SegmentKind.LIFT }
 
+    @Test fun theDayListLeavesOutShortStops() {
+        assertFalse(SkiDayText.listed(SegmentKind.REST, 299.0))
+        assertTrue(SkiDayText.listed(SegmentKind.REST, 300.0))
+        assertTrue(SkiDayText.listed(SegmentKind.DESCENT, 20.0))
+        assertTrue(SkiDayText.listed(SegmentKind.LIFT, 20.0))
+    }
+
     @Test fun withoutAMapTheDayIsSplitButNothingIsNamed() {
         val r = SkiDayReport.build(day.fixes, emptyList(), null)
         assertFalse(r.mapUsed)

@@ -206,6 +206,13 @@ class RunActivity : Activity() {
         column.add(Snow.titleWithChip(this, "Ready to ski?", Snow.Type.DISPLAY))
         column.add(t(CoachSettingsStore(this).settings.targetLabel(), Snow.Type.STRONG), top = 4)
         column.add(t("Check your boots and earbuds, then start. Your phone goes in your pocket.", Snow.Type.BODY, Snow.INK_SOFT), top = 4, bottom = 16)
+        // Without paired boots a run cannot start, but the phone can still record the day.
+        val prefs = getSharedPreferences(SensorSessionService.PREFS, MODE_PRIVATE)
+        if (RunController.SIDES.none { prefs.getString("sensor_$it", null) != null }) {
+            column.add(Snow.button(this, "No boots? Track your ski day") {
+                startActivity(Intent(this, SkiDayActivity::class.java).reuseIfOpen())
+            }, bottom = 12)
+        }
         column.add(t(GestureSyncPrompts.READY, Snow.Type.STRONG), bottom = 12)
         val status = Snow.card(this, 18)
         RunController.SIDES.forEachIndexed { index, side ->

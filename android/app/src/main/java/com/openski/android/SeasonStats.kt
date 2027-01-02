@@ -18,6 +18,8 @@ data class SeasonStats(
     val topSpeed: Best?, val longestRun: Best?, val biggestDay: Best?,
     /** Newest first. */
     val rows: List<DayRow>,
+    /** Days with runs but no usable altitude, which [descendedM] therefore leaves out. */
+    val daysWithoutHeight: Int,
 ) {
     companion object {
         fun build(all: List<DayFigures>): SeasonStats {
@@ -34,7 +36,8 @@ data class SeasonStats(
                 skied.mapNotNull { d -> d.descendedM?.takeIf { it.isFinite() && it > 0 }?.let { Best(it, d.id, d.startedAtMs, null) } }
                     .maxByOrNull { it.value },
                 skied.map { d -> DayRow(d.id, d.title, d.startedAtMs, d.runs.size, d.descendedM, d.runs.sumOf { it.distanceM },
-                    d.runs.mapNotNull { it.topSpeedMps?.takeIf { v -> v.isFinite() } }.maxOrNull()) })
+                    d.runs.mapNotNull { it.topSpeedMps?.takeIf { v -> v.isFinite() } }.maxOrNull()) },
+                skied.size - vertical.size)
         }
     }
 }

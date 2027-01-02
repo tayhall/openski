@@ -26,8 +26,11 @@ class HomeActivity : Activity() {
     private var practiceError: String? = null
     private var lastRun: Pair<HistoryRow, Boolean>? = null
     private var season: SeasonStats? = null
+    private var seasonRead = false
     private var practiceLoading = true
     private val practiceIo = java.util.concurrent.Executors.newSingleThreadExecutor()
+    // Its own thread: splitting a long ski day must not hold up the practice history.
+    private val seasonIo = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var onboardingStep = 0
     private var pickedGoal: Goal? = null
     private var pickedExperience: Experience? = null
@@ -42,7 +45,6 @@ class HomeActivity : Activity() {
     private val bootLines = mutableMapOf<String, TextView>()
     private var connectButton: android.widget.Button? = null
     private var zeroButton: android.widget.Button? = null
-    private val sensorless = mutableSetOf<String>()
     private var skiButton: android.widget.Button? = null
     private var setupButton: android.widget.Button? = null
 
@@ -66,6 +68,7 @@ class HomeActivity : Activity() {
     override fun onResume() {
         super.onResume()
         reload()
+        reloadSeason()
     }
 
     private var hasLoaded = false
@@ -84,21 +87,27 @@ class HomeActivity : Activity() {
                 }
                 attempts to latest
             }
-            // Read apart from practice: a day that cannot be read must not hide the practice history, or the reverse.
-            val skiing = runCatching { LocalSessionStore(this).use(SeasonSource::load) }.getOrNull()
             runOnUiThread {
                 if (!isDestroyed) {
                     loaded.onSuccess { practiceAttempts = it.first; lastRun = it.second; practiceError = null; hasLoaded = true }
                         .onFailure { practiceError = "Could not load practice history. Your saved history has been kept." }
                     practiceLoading = false
-                    season = skiing
                     render()
                 }
             }
         }
     }
 
-    override fun onDestroy() { practiceIo.shutdown(); super.onDestroy() }
+    private fun reloadSeason() {
+        seasonIo.execute {
+            val skiing = runCatching { LocalSessionStore(this).use(SeasonSource::load) }.getOrNull()
+            runOnUiThread {
+                if (!isDestroyed) { season = skiing; seasonRead = true; if (tab == 2 && store.onboarded) render() }
+            }
+        }
+    }
+
+    override fun onDestroy() { practiceIo.shutdown(); seasonIo.shutdown(); super.onDestroy() }
 
     /** Back steps toward Today (or the previous onboarding step) before it leaves the app. */
     private fun stepBack(): Boolean = when {
@@ -311,23 +320,30 @@ class HomeActivity : Activity() {
         add(t("${NumberFormat.getInstance().format(progress.vert)} practice points", Snow.Type.TITLE), bottom = 20)
         add(RecoveryCard(this@HomeActivity, pendingOnly = true), bottom = 16)
 
+        // One primary per screen: the ski day until boots are paired (the phone alone can do it), then the run.
+        val bootless = pairedBoots().isEmpty()
+        fun skiDayCard() {
+            val dayStatus = DayTrackingService.status
+            val dayCard = Snow.card(this@HomeActivity, 22, radius = 28)
+            dayCard.addView(Snow.titleWithChip(this@HomeActivity, "Ski day", Snow.Type.DISPLAY))
+            dayCard.add(t(if (dayStatus.tracking) "Tracking today's runs and lifts. Open the day to see them or stop tracking."
+                else "Track the whole day from the phone's GPS: runs, lifts and rests, named from a downloaded resort map. Boots optional. Experimental.",
+                Snow.Type.BODY, Snow.INK_SOFT), top = 6)
+            dayCard.add(Snow.button(this@HomeActivity, if (dayStatus.tracking) "Open today's ski day" else "Open ski day",
+                if (bootless) Snow.ButtonKind.PRIMARY else Snow.ButtonKind.SECONDARY) {
+                startActivity(Intent(this@HomeActivity, SkiDayActivity::class.java))
+            }, top = 16)
+            add(dayCard, bottom = 16)
+        }
+        if (bootless) skiDayCard()
         val runCard = Snow.card(this@HomeActivity, 22, radius = 28)
         runCard.addView(t("Ready to ski?", Snow.Type.DISPLAY))
         runCard.add(t("Check your boots and earbuds, then start a run. Coaching plays through your earbuds with the phone in your pocket.", Snow.Type.BODY, Snow.INK_SOFT), top = 6)
-        runCard.add(Snow.button(this@HomeActivity, "Start a run") { startActivity(Intent(this@HomeActivity, RunActivity::class.java).reuseIfOpen()) }, top = 16)
-        add(runCard, bottom = 16)
-
-        // Whole-day tracking: a secondary action, so "Start a run" stays the one primary on this screen.
-        val dayStatus = DayTrackingService.status
-        val dayCard = Snow.card(this@HomeActivity, 22, radius = 28)
-        dayCard.addView(Snow.titleWithChip(this@HomeActivity, "Ski day", Snow.Type.DISPLAY))
-        dayCard.add(t(if (dayStatus.tracking) "Tracking today's runs and lifts. Open the day to see them or stop tracking."
-            else "Track the whole day from the phone's GPS: runs, lifts and rests, named from a downloaded resort map. Boots optional. Experimental.",
-            Snow.Type.BODY, Snow.INK_SOFT), top = 6)
-        dayCard.add(Snow.button(this@HomeActivity, if (dayStatus.tracking) "Open today's ski day" else "Open ski day", Snow.ButtonKind.SECONDARY) {
-            startActivity(Intent(this@HomeActivity, SkiDayActivity::class.java))
+        runCard.add(Snow.button(this@HomeActivity, "Start a run", if (bootless) Snow.ButtonKind.SECONDARY else Snow.ButtonKind.PRIMARY) {
+            startActivity(Intent(this@HomeActivity, RunActivity::class.java).reuseIfOpen())
         }, top = 16)
-        add(dayCard, bottom = 16)
+        add(runCard, bottom = 16)
+        if (!bootless) skiDayCard()
 
         val drill = progress.next(goal)
         if (drill != null) {
@@ -479,7 +495,7 @@ class HomeActivity : Activity() {
     private fun progress() = page {
         season?.let { SeasonCards.add(this, this@HomeActivity, it) { day ->
             startActivity(Intent(this@HomeActivity, SkiDayActivity::class.java).putExtra(SkiDayActivity.EXTRA_DAY, day))
-        } } ?: add(t("Your ski days could not be read.", Snow.Type.BODY, Snow.INK_SOFT), bottom = 16)
+        } } ?: add(t(if (seasonRead) "Your ski days could not be read." else "Reading your ski days…", Snow.Type.BODY, Snow.INK_SOFT), bottom = 16)
         add(t("Practice", Snow.Type.DISPLAY), bottom = 10)
         addView(historyButton(), LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END; bottomMargin = Snow.dp(this@HomeActivity, 4) })
         val progress = practice(demoProgress)
@@ -621,7 +637,9 @@ class HomeActivity : Activity() {
         connectButton?.visibility = if (view.connect == null) View.GONE else View.VISIBLE
         connectButton?.text = view.connect ?: ""
         listOf(zeroButton, skiButton, setupButton).forEach { it?.isEnabled = view.anyConnected }
-        mark(zeroButton, view.zeroed, "✓ Zeroed · tap to zero again", "Zero (stand still)")
+        mark(zeroButton, view.zeroed, view.zeroedLabel, "Zero (stand still)")
+        // Nothing to command until a boot has been paired; Connect then reads "Set up boots".
+        listOf(zeroButton, skiButton, setupButton).forEach { it?.visibility = if (pairedBoots().isEmpty()) View.GONE else View.VISIBLE }
         mark(skiButton, view.skiOn, "✓ Ski mode is on", "Ski mode (battery)")
         mark(setupButton, view.setupOn, "✓ Setup mode is on", "Setup mode (Wi-Fi)")
         val report = snapshot?.recovery
@@ -676,5 +694,8 @@ class HomeActivity : Activity() {
         super.onStop()
     }
 
-    private companion object { val SIDES = listOf("L" to "Left boot", "R" to "Right boot") }
+    private companion object {
+        /** Boots setup mode has shown to send nothing; ski mode cannot tell, so it outlives the screen. */
+        private val sensorless = mutableSetOf<String>()
+ val SIDES = listOf("L" to "Left boot", "R" to "Right boot") }
 }

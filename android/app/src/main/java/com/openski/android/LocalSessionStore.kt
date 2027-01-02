@@ -57,6 +57,9 @@ data class SensorHealth(val side: String, val timeMs: Long, val battery: Int?, v
     val rssi: Int?, val rssiAtMs: Long?)
 
 class LocalSessionStore(context: Context, databaseName: String = "openski-local.db") : SQLiteOpenHelper(context, databaseName, null, VERSION) {
+    // Write-ahead logging: a screen reading a long ski day must not hold up the tracker writing its fixes.
+    init { setWriteAheadLoggingEnabled(true) }
+
     companion object {
         /** Current schema version; every step has a migration in [onUpgrade] and a check in StorageInstrumentation. */
         const val VERSION = 15

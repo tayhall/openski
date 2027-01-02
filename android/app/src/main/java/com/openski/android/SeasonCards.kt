@@ -43,7 +43,8 @@ object SeasonCards {
         }
         column.add(pair(tile("${season.days}", if (season.days == 1) "day" else "days"),
             tile("${season.runs}", if (season.runs == 1) "run" else "runs")), bottom = 12)
-        column.add(pair(tile(metres(season.descendedM), "skied down"),
+        column.add(pair(tile(metres(season.descendedM), "skied down" + season.daysWithoutHeight.let {
+            if (it == 0 || season.descendedM == null) "" else " · $it ${if (it == 1) "day" else "days"} without height" }),
             tile(SkiDayText.distance(season.distanceM), "distance skied")), bottom = 12)
 
         val bests = Snow.card(context, 18)

@@ -36,6 +36,9 @@ class SeasonStatsTest {
         val s = SeasonStats.build(listOf(day("gpx", 1_000, null, run(1, 500.0, null))))
         assertNull(s.descendedM); assertNull(s.topSpeed); assertNull(s.biggestDay)
         assertEquals(1, s.runs)
+        assertEquals(1, s.daysWithoutHeight)
+        // A total that leaves days out has to say so.
+        assertEquals(1, SeasonStats.build(listOf(monday, day("gpx", 5_000, null, run(1, 500.0, null)))).daysWithoutHeight)
         val none = SeasonStats.build(emptyList())
         assertEquals(0, none.days); assertNull(none.descendedM); assertNull(none.longestRun)
     }

@@ -43,6 +43,8 @@ class SkiDayActivity : Activity() {
     private var statusView: TextView? = null
     private var statusSignature = ""
     private var destroyed = false
+    private var loadedAt = 0L
+    private var scroll: ScrollView? = null
 
     /** Everything the screen shows for one day, read on the io thread. */
     private class Loaded(val day: SkiDay?, val days: List<SkiDay>, val report: SkiDayReport?, val fixCount: Int,
@@ -55,6 +57,8 @@ class SkiDayActivity : Activity() {
             // Follow a day the service has just started, once per day (a failing load must not repeat every second).
             if (s.tracking && s.dayId != null && s.dayId != dayId && s.dayId != followed) { followed = s.dayId; dayId = s.dayId; load() }
             statusView?.text = trackingLine(s)
+            // The totals are read from the database, so bring them up to date while the day grows.
+            if (s.tracking && s.dayId == dayId && !loading && SystemClock.elapsedRealtime() - loadedAt > RELOAD_MS) load()
             val signature = listOf(s.tracking, s.dayId, s.error, s.gpsOn).joinToString("|")
             if (signature != statusSignature) { statusSignature = signature; render() }
             handler.postDelayed(this, 1000)
@@ -98,6 +102,7 @@ class SkiDayActivity : Activity() {
     private fun load() {
         if (destroyed) return
         loading = true
+        loadedAt = SystemClock.elapsedRealtime()
         render()
         val wanted = dayId
         val tracking = DayTrackingService.status.tracking
@@ -160,7 +165,8 @@ class SkiDayActivity : Activity() {
         val data = loaded
         val status = DayTrackingService.status
         column.add(Snow.titleWithChip(this, "Ski day", Snow.Type.HERO))
-        column.add(t("Runs, lifts and rests from the phone's GPS (and barometer where the phone has one). Experimental: thresholds untested on a real day.",
+        column.add(t(if (loaded?.day != null) "From the phone's GPS. Not yet checked on snow." else
+            "Runs, lifts and rests from the phone's GPS (and barometer where the phone has one). Experimental: thresholds untested on a real day.",
             Snow.Type.BODY, Snow.INK_SOFT), top = 4, bottom = 16)
 
         // Tracking ------------------------------------------------------------------------------------------
@@ -181,7 +187,7 @@ class SkiDayActivity : Activity() {
             }, top = 6)
         }
         when {
-            status.tracking -> track.add(Snow.button(this, "Stop day") { stopDay() }, top = 14)
+            status.tracking -> track.add(Snow.button(this, "Stop day", Snow.ButtonKind.SECONDARY) { confirmStop() }, top = 14)
             open != null -> {
                 track.add(t("\"${open.title}\" was not closed (the app or phone stopped while tracking).", Snow.Type.BODY), top = 8)
                 track.add(Snow.button(this, "Resume tracking") { withLocation { DayTrackingService.resume(this); later() } }, top = 12)
@@ -189,7 +195,7 @@ class SkiDayActivity : Activity() {
             }
             else -> track.add(Snow.button(this, "Start day") { withLocation { DayTrackingService.start(this); later() } }, top = 14)
         }
-        track.add(t("Tracking keeps running with the screen off and does not need the boots. Battery use over a whole day has not been measured.",
+        if (day == null) track.add(t("Tracking keeps running with the screen off and does not need the boots. Battery use over a whole day has not been measured.",
             Snow.Type.CAPTION, Snow.INK_SOFT), top = 10)
         column.add(track, bottom = 16)
 
@@ -218,8 +224,9 @@ class SkiDayActivity : Activity() {
             }
             column.add(list)
         }
+        val y = scroll?.scrollY ?: 0
         frame.removeAllViews()
-        frame.addView(ScrollView(this).apply { isFillViewport = true; addView(column) })
+        frame.addView(ScrollView(this).apply { isFillViewport = true; addView(column); scroll = this; post { scrollTo(0, y) } })
     }
 
     private fun dayBody(column: LinearLayout, data: Loaded, day: SkiDay, trackingThis: Boolean) {
@@ -292,13 +299,14 @@ class SkiDayActivity : Activity() {
         if (report.segments.isEmpty()) column.add(t(if (data.fixCount < 2) "No fixes yet." else
             "Not enough usable fixes to split the day yet.", Snow.Type.BODY, Snow.INK_SOFT), bottom = 12)
         val list = Snow.card(this, 16)
-        report.segments.forEachIndexed { i, seg ->
+        // Newest first: the run just skied is the one being looked for.
+        report.segments.asReversed().filter { SkiDayText.listed(it.kind, it.segment.durationS) }.forEachIndexed { i, seg ->
             val tag = if (seg.kind == SegmentKind.DESCENT) DayRules.tagFor(seg.segment.startMs, seg.segment.endMs, data.runTags) else null
             list.add(segmentRow(seg, tag, day), top = if (i == 0) 0 else 14)
         }
         if (report.segments.isNotEmpty()) column.add(list, bottom = 8)
         if (report.mapUsed) column.add(t("Piste and lift names and lines: ${report.attribution}", Snow.Type.CAPTION, Snow.INK_SOFT), bottom = 8)
-        column.add(t("Tap a run to tag it. Boot numbers appear on runs that overlap a boot recording; they describe dry-ski boot roll, not ski turns.",
+        column.add(t("Newest first. Stops under 5 minutes are not listed. Tap a run to tag it. Boot numbers appear on runs that overlap a boot recording; they describe dry-ski boot roll, not ski turns.",
             Snow.Type.CAPTION, Snow.INK_SOFT), bottom = 16)
 
         // Export and housekeeping ----------------------------------------------------------------------------
@@ -309,7 +317,7 @@ class SkiDayActivity : Activity() {
     }
 
     private fun row(label: String, value: String) = LinearLayout(this).apply {
-        addView(t(label, Snow.Type.BODY, Snow.INK_SOFT), LinearLayout.LayoutParams(0, -2, 1f))
+        addView(t(label, Snow.Type.BODY), LinearLayout.LayoutParams(0, -2, 1f))
         addView(t(value, Snow.Type.STRONG))
     }
 
@@ -421,6 +429,11 @@ class SkiDayActivity : Activity() {
         render()
     }
 
+    // A glove or a pocket can press a button; ending the day by accident would lose the afternoon.
+    private fun confirmStop() {
+        Snow.confirm(this, "Stop tracking for today?", "The day so far is saved.", "Stop day", "Keep tracking") { stopDay() }
+    }
+
     private fun stopDay() {
         DayTrackingService.stop(this)
         later()
@@ -528,6 +541,7 @@ class SkiDayActivity : Activity() {
 
     companion object {
         const val EXTRA_DAY = "day"
+        private const val RELOAD_MS = 30_000L
         private const val GPX = "gpx"
         private const val JSON = "json"
         private const val REQUEST_PERMISSIONS = 61

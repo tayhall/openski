@@ -6,6 +6,9 @@ import kotlin.math.roundToLong
 
 /** Words and numbers for the ski day and resort screens. Pure, JVM-tested; nothing here measures anything. */
 object SkiDayText {
+    /** Runs and lifts are always listed; a stop only when it was long enough to be a break. */
+    fun listed(kind: SegmentKind, durationS: Double) = kind != SegmentKind.REST || durationS >= 300
+
     fun duration(seconds: Double): String {
         if (!seconds.isFinite() || seconds < 0) return "–"
         val s = seconds.roundToLong()

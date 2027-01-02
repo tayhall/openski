@@ -4,7 +4,8 @@ package com.openski.android
 data class HubBoot(val side: String, val paired: Boolean, val connected: Boolean, val ski: Boolean?, val zeroed: Boolean,
     val build: Long?, val noSensor: Boolean)
 
-data class HubControls(val connect: String?, val anyConnected: Boolean, val zeroed: Boolean, val skiOn: Boolean, val setupOn: Boolean)
+data class HubControls(val connect: String?, val anyConnected: Boolean, val zeroed: Boolean, val skiOn: Boolean, val setupOn: Boolean,
+    val zeroedLabel: String)
 
 /** The wording and button states of the Boots tab, the one place the boots are run from. */
 object BootsHub {
@@ -33,7 +34,9 @@ object BootsHub {
             anyConnected = any,
             zeroed = zeroable.isNotEmpty() && zeroable.all { it.zeroed },
             skiOn = any && connected.all { it.ski == true },
-            setupOn = any && connected.all { it.ski == false })
+            setupOn = any && connected.all { it.ski == false },
+            zeroedLabel = "✓ Zeroed · " + (connected.firstOrNull { it !in zeroable }
+                ?.let { "${if (it.side == "L") "left" else "right"} boot has no sensor" } ?: "tap to zero again"))
     }
 
     fun noneFound(connected: Int) = when (connected) {
