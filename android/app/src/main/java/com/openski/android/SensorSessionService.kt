@@ -63,6 +63,7 @@ class SensorSessionService : Service() {
     private val waits = mutableMapOf<String, Wait>()
     private data class Transfer(val capture: SensorCapture, val validator: TransferValidator, val generation: Int, var validating: Boolean = false) {
         var started = false        // the sensor has accepted DOWNLOAD; earlier blocks belong to an abandoned attempt
+        var opcode = RecorderCommand.DOWNLOAD_COMPACT   // a boot on older software refuses it; DOWNLOAD then
         var rewinds = 0
         var lastRewindMs = 0L
     }
@@ -789,7 +790,7 @@ class SensorSessionService : Service() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (!transfer.started || transfer.validating || now - transfer.lastRewindMs < 500) return
         transfer.lastRewindMs = now
-        if (++transfer.rewinds > 500 || clients[side]?.command(RecorderCommand.DOWNLOAD, transfer.validator.next) != true)
+        if (++transfer.rewinds > 500 || clients[side]?.command(transfer.opcode, transfer.validator.next) != true)
             retryFlash(side, "Download gap or invalid record; restarting safely")
     }
 
@@ -961,13 +962,20 @@ class SensorSessionService : Service() {
                 store.beginDownload(capture.id)
                 mainHandler.post {
                     if (destroyed || generations[side] != generation || transfers[side] !== transfer) return@post
-                    send(side, RecorderCommand.DOWNLOAD) { response ->
-                        if (response.result != 0 || response.samples != state.samples || response.recording) {
-                            retryFlash(side, "Download rejected; flash retained")
-                        } else { transfer.started = true; armTransferTimeout(side) }
-                    }
+                    requestDownload(side, transfer, state)
                 }
             } catch (error: Exception) { mainHandler.post { if (!destroyed) storageError(error) } }
+        }
+    }
+
+    private fun requestDownload(side: String, transfer: Transfer, state: RecorderStatus) {
+        send(side, transfer.opcode) { response ->
+            if (response.result == 6 && transfer.opcode == RecorderCommand.DOWNLOAD_COMPACT) {   // unknown command
+                transfer.opcode = RecorderCommand.DOWNLOAD
+                requestDownload(side, transfer, state)
+            } else if (response.result != 0 || response.samples != state.samples || response.recording) {
+                retryFlash(side, "Download rejected; flash retained")
+            } else { transfer.started = true; armTransferTimeout(side) }
         }
     }
 

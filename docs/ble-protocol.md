@@ -176,11 +176,22 @@ Subscribe to recorder-control notifications before sending commands. Before requ
 | Info | `03` | Return recorder state and counters |
 | Erase | `04` | Delete the stopped session after the app has safely stored it |
 | Download | `05 offset[4]` | Send sample records beginning at a zero-based record offset |
+| Compact download | `0B offset[4]` | The same as download, but records are sent as changes (marker `D2`, below) |
 | Cancel download | `06` | Stop the current transfer |
 
 Every control response is 16 bytes: protocol version `3`, response opcode, result code, flags, sample count (`uint32`), dropped sample count (`uint32`), and maximum sample count (`uint32`). All multibyte fields are little-endian. Response opcode matches the command; `85` signals download completion or failure. Result codes are `0` success, `1` storage unavailable, `2` busy, `3` no saved session, `4` invalid offset, `5` flash read/write error, and `6` invalid command. Flag bits are storage ready (0), recording (1), session present (2), capacity reached (3), storage error (4), and download active (5).
 
 Each saved sample is 16 bytes: timestamp in microseconds since boot (`uint32`, low 3 bits are flags, so the resolution is 8 us), acceleration X/Y/Z (`int16`, each divided by 100 gives m/s²), then gyro X/Y/Z (`int16`, each divided by 1000 gives rad/s). Download notifications begin with marker `D1` (records carry the flags below; `D0` was the format-2 marker, which version 3 firmware no longer sends) and a 24-bit little-endian first-record index, followed by one or more contiguous records. The timestamp field is the sample time in microseconds with the low 3 bits replaced by flags; mask them off (`timestamp & ~7`) before using the time. Bit 0: accelerometer near rail. Bit 1: gyro near rail. Bit 2: one or more earlier samples were dropped immediately before this one (the recorder queue was full; the bit is set on the next record that was stored, because a flag on a dropped record would be lost with it). The rail flags mean a raw axis lay within 8 counts of full scale on that read; absence of the flag is not proof that clipping did not happen between reads.
+
+**Compact download.** `0B offset[4]` asks for the same records in fewer bytes; the response, the rewind (`0B offset`) and the completion `85` work as for `05`. A boot that does not know `0B` answers result `6` and the app then uses `05`. Packets start `D2` + the 24-bit index, then one body that stands alone:
+
+| Part | Encoding |
+|---|---|
+| First record | the 16 bytes as stored |
+| Each later record, time | varint of `zigzag(step - previous step) * 8 + flags`; `step` is the time since the record before in 8 us units (32-bit wrap), `previous step` is 0 at the first record of each packet, `flags` are the low three timestamp bits |
+| Each later record, six readings | varint of `zigzag(reading - previous reading)`, in record order |
+
+A varint is little-endian groups of 7 bits with the top bit set on all but the last byte; `zigzag(v)` is `2v` for `v >= 0`, otherwise `-2v - 1`. The phone rebuilds the exact 16-byte records, so validation and erase are unchanged. The encoder is `lib/Transfer/src/CompactRecords.h`; `tools/test_compact_records.cpp` writes the fixture the app's decoder is tested against.
 
 **Lost download notifications.** Notifications can be lost under load (seen on a XIAO ESP32-S3 with a Pixel 9a at both 10 ms and 40 ms per chunk). On the same connection the app ignores any chunk that does not start at the next missing record and sends `05 offset` with that record to rewind; only a contiguous copy is validated and only then erased. A lost connection still restarts from record 0. The firmware sends at most one chunk per 10 ms and moves to the next records only when the BLE stack has accepted the chunk (a refused chunk is sent again). It keeps the recording open between chunks, because reopening and seeking in SPIFFS for each one limited downloads to about 57 records a second. The app holds the high connection priority for the whole transfer.
 

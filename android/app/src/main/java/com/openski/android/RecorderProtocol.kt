@@ -55,15 +55,55 @@ data class FlashRecord(val timestampUs: Long, val sample: SensorSample, val raw:
 data class FlashChunk(val firstIndex: Int, val records: List<FlashRecord>, val withFlags: Boolean = false) {
     companion object {
         fun decode(bytes: ByteArray): FlashChunk? {
-            if (bytes.size < 20 || (bytes.size - 4) % 16 != 0) return null
+            if (bytes.size < 20) return null
             val marker = bytes[0].toInt() and 255
-            if (marker != 0xd0 && marker != 0xd1) return null
-            val withFlags = marker == 0xd1
+            if (marker != 0xd0 && marker != 0xd1 && marker != 0xd2) return null
+            val withFlags = marker != 0xd0
             val index = (bytes[1].toInt() and 255) or ((bytes[2].toInt() and 255) shl 8) or
                 ((bytes[3].toInt() and 255) shl 16)
-            return FlashChunk(index, (4 until bytes.size step 16).map {
-                FlashRecord.decode(bytes.copyOfRange(it, it + 16), withFlags) ?: return null
-            }, withFlags)
+            val raws = if (marker == 0xd2) expand(bytes) ?: return null else {
+                if ((bytes.size - 4) % 16 != 0) return null
+                (4 until bytes.size step 16).map { bytes.copyOfRange(it, it + 16) }
+            }
+            return FlashChunk(index, raws.map { FlashRecord.decode(it, withFlags) ?: return null }, withFlags)
+        }
+
+        /**
+         * The records of a compact packet (marker 0xd2): the first whole, then each as its change from the one before
+         * (lib/Transfer/src/CompactRecords.h). Null if the packet is cut short or malformed.
+         */
+        private fun expand(bytes: ByteArray): List<ByteArray>? {
+            var at = 20
+            fun varint(): Long? {
+                var value = 0L
+                for (shift in 0..35 step 7) {
+                    if (at >= bytes.size) return null
+                    val b = bytes[at++].toInt() and 255
+                    value = value or ((b and 127).toLong() shl shift)
+                    if (b < 128) return value
+                }
+                return null
+            }
+            fun unzigzag(v: Long) = (v ushr 1) xor -(v and 1L)
+            val first = bytes.copyOfRange(4, 20)
+            val records = mutableListOf(first)
+            val start = ByteBuffer.wrap(first).order(ByteOrder.LITTLE_ENDIAN)
+            var time = (start.int.toLong() and 0xffff_ffffL) and 7L.inv()
+            val readings = IntArray(6) { start.short.toInt() }
+            var step = 0L
+            while (at < bytes.size) {
+                val head = varint() ?: return null
+                step += unzigzag(head ushr 3)
+                time = (time + step * 8) and 0xffff_ffffL
+                val record = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).putInt((time or (head and 7L)).toInt())
+                for (i in 0 until 6) {
+                    readings[i] += unzigzag(varint() ?: return null).toInt()
+                    if (readings[i] < Short.MIN_VALUE || readings[i] > Short.MAX_VALUE) return null
+                    record.putShort(readings[i].toShort())
+                }
+                records.add(record.array())
+            }
+            return records
         }
     }
 }
@@ -99,10 +139,12 @@ object RecorderCommand {
     const val SET_MODE = 8
     /** Time sync ping: `09 token_lo token_hi`. The answer is a [ClockPong]. */
     const val TIME_SYNC = 9
+    /** DOWNLOAD answered with 0xd2 packets. A boot that does not know it answers result 6. */
+    const val DOWNLOAD_COMPACT = 11
     fun timeSync(token: Int): ByteArray = byteArrayOf(TIME_SYNC.toByte(), token.toByte(), (token shr 8).toByte())
     /** For DOWNLOAD [offset] is the first record; for SET_MODE it is the mode (0 diagnostics, 1 production). */
     fun bytes(opcode: Int, offset: Int = 0): ByteArray = when (opcode) {
-        DOWNLOAD -> ByteBuffer.allocate(5).order(ByteOrder.LITTLE_ENDIAN).put(opcode.toByte()).putInt(offset).array()
+        DOWNLOAD, DOWNLOAD_COMPACT -> ByteBuffer.allocate(5).order(ByteOrder.LITTLE_ENDIAN).put(opcode.toByte()).putInt(offset).array()
         SET_MODE -> byteArrayOf(opcode.toByte(), offset.toByte())
         else -> byteArrayOf(opcode.toByte())
     }

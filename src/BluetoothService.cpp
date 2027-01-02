@@ -10,6 +10,7 @@
 #include <freertos/queue.h>
 
 #include "AppConfig.h"
+#include "CompactRecords.h"
 #include "ImuService.h"
 #include "MagFrame.h"
 #include "MagService.h"
@@ -37,6 +38,7 @@ constexpr uint8_t kLiveProtocolVersion = 2;  // live frame: v1 plus quality byte
 constexpr uint8_t kMovementEventVersion = 1;
 constexpr uint8_t kRecorderProtocolVersion = 3;
 constexpr uint8_t kDownloadChunkMarker = 0xd1;  // records carry flags in the low timestamp bits
+constexpr uint8_t kCompactChunkMarker = 0xd2;   // the same records as changes, CompactRecords.h
 // 20 bytes is the ATT payload of a default MTU of 23 (23 - 3), so the frame fits unnegotiated.
 constexpr size_t kLiveFrameSize = 20;
 constexpr size_t kStatusFrameSize = 12;
@@ -57,6 +59,7 @@ enum class RecorderCommand : uint8_t {
   kErase = 0x04,
   kDownload = 0x05,
   kCancelDownload = 0x06,
+  kDownloadCompact = 0x0b,  // as kDownload, answered with kCompactChunkMarker packets
 };
 
 enum class RecorderResult : uint8_t {
@@ -91,6 +94,8 @@ NimBLECharacteristic* updateControlCharacteristic = nullptr;
 volatile bool clientConnected = false;
 bool advertising = false;
 bool downloadActive = false;
+bool downloadCompact = false;       // the phone asked for the compact form
+transfer::RecordWindow readAhead;   // records read for it but not yet sent
 uint16_t connectionId = 0;
 uint32_t downloadOffset = 0;
 uint16_t sequenceNumber = 0;
@@ -516,7 +521,8 @@ void processRecorderCommand(const ControlRequest& request) {
         notifyRecorderResponse(opcode, RecorderResult::kOk);
       }
       break;
-    case RecorderCommand::kDownload: {
+    case RecorderCommand::kDownload:
+    case RecorderCommand::kDownloadCompact: {
       if (request.length != 5) {
         notifyRecorderResponse(opcode, RecorderResult::kInvalidCommand);
         break;
@@ -538,6 +544,8 @@ void processRecorderCommand(const ControlRequest& request) {
         break;
       }
       downloadOffset = offset;
+      downloadCompact = static_cast<RecorderCommand>(opcode) == RecorderCommand::kDownloadCompact;
+      readAhead.reset();
       downloadActive = true;
       lastTransferMs = 0;
       notifyRecorderResponse(opcode, RecorderResult::kOk);
@@ -589,26 +597,37 @@ void notifyNextRecordChunk() {
     return;
   }
 
-  const size_t maxRecords = (payloadLimit - kTransferHeaderSize) / kRecordSize;
   uint8_t frame[255]{};
-  const size_t recordCapacity = (sizeof(frame) - kTransferHeaderSize) / kRecordSize;
-  const size_t requested = maxRecords < recordCapacity ? maxRecords : recordCapacity;
   size_t recordsRead = 0;
-  if (!recorder::readRecords(downloadOffset, frame + kTransferHeaderSize, requested, recordsRead) ||
-      recordsRead == 0) {
+  size_t length = 0;
+  if (downloadCompact) {
+    const bool filled = readAhead.fill(downloadOffset, [](uint32_t first, uint8_t* out, size_t max, size_t& got) {
+      return recorder::readRecords(first, out, max, got);
+    });
+    if (filled) {
+      length = transfer::encodeCompact(readAhead.data(), readAhead.count(), frame + kTransferHeaderSize,
+                                       payloadLimit - kTransferHeaderSize, recordsRead);
+    }
+  } else {
+    const size_t maxRecords = (payloadLimit - kTransferHeaderSize) / kRecordSize;
+    if (recorder::readRecords(downloadOffset, frame + kTransferHeaderSize, maxRecords, recordsRead)) {
+      length = recordsRead * kRecordSize;
+    }
+  }
+  if (recordsRead == 0) {
     downloadActive = false;
     notifyRecorderResponse(0x85, RecorderResult::kStorageError);
     return;
   }
 
-  frame[0] = kDownloadChunkMarker;
+  frame[0] = downloadCompact ? kCompactChunkMarker : kDownloadChunkMarker;
   frame[1] = static_cast<uint8_t>(downloadOffset & 0xff);
   frame[2] = static_cast<uint8_t>((downloadOffset >> 8) & 0xff);
   frame[3] = static_cast<uint8_t>((downloadOffset >> 16) & 0xff);
   // Not NimBLECharacteristic::notify(): it discards the result, so a chunk refused because the host's buffers
   // were full was lost and the download moved on past it. Advance only once the stack has taken the chunk.
   lastTransferMs = now;
-  os_mbuf* chunk = ble_hs_mbuf_from_flat(frame, kTransferHeaderSize + recordsRead * kRecordSize);
+  os_mbuf* chunk = ble_hs_mbuf_from_flat(frame, kTransferHeaderSize + length);
   if (chunk == nullptr ||
       ble_gattc_notify_custom(connectionId, recorderDataCharacteristic->getHandle(), chunk) != 0) {
     return;  // the same records are sent again on a later tick

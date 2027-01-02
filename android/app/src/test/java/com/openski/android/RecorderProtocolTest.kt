@@ -83,7 +83,7 @@ class RecorderProtocolTest {
         val body = byteArrayOf(0, 0, 0) + rawRecord(0x105)
         assertTrue(FlashChunk.decode(byteArrayOf(0xd1.toByte()) + body)!!.withFlags)
         assertFalse(FlashChunk.decode(byteArrayOf(0xd0.toByte()) + body)!!.withFlags)
-        assertNull(FlashChunk.decode(byteArrayOf(0xd2.toByte()) + body))
+        assertNull(FlashChunk.decode(byteArrayOf(0xd3.toByte()) + body))
         val flagged = FlashChunk.decode(byteArrayOf(0xd1.toByte()) + body)!!
         assertEquals(17, flagged.records.single().sample.quality)
         assertEquals(0x105L, FlashChunk.decode(byteArrayOf(0xd0.toByte()) + body)!!.records.single().timestampUs)

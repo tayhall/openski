@@ -297,3 +297,8 @@ Needs a published release and a boot flashed once from the PC. Nothing here has 
 ## Boots tab (needs real boots)
 
 With both boots on: each shows connected, its mode, zeroed state and build; a boot with no sensor readings says so in setup mode. Zero, Ski mode and Setup mode each change the status within a few seconds and tick the matching button. Copy recordings off boots reports what is left to copy, or that nothing is. Searching while both are connected says a search does not list them.
+
+## Compact download (not yet run on a boot)
+
+- With the updated boot and app, save a recording with a good spell of movement. It should reach "erased" as before; note the copy time and compare it with the 25-minute run of 2 January 2027.
+- With the updated app and a boot on older software, a recording still downloads (the app falls back to the plain request).
