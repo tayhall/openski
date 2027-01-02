@@ -60,6 +60,10 @@ class LocalSessionStore(context: Context, databaseName: String = "openski-local.
     // Write-ahead logging: a screen reading a long ski day must not hold up the tracker writing its fixes.
     init { setWriteAheadLoggingEnabled(true) }
 
+    // Keep every commit on disk before it returns (WAL's default does not): a boot's flash is erased as soon as the
+    // phone's copy is committed, and a phone can die in the cold.
+    override fun onConfigure(db: SQLiteDatabase) { db.execSQL("PRAGMA synchronous=FULL") }
+
     companion object {
         /** Current schema version; every step has a migration in [onUpgrade] and a check in StorageInstrumentation. */
         const val VERSION = 15

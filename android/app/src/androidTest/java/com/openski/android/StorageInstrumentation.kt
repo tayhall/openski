@@ -183,6 +183,11 @@ class StorageInstrumentation : Instrumentation() {
             val gpsMigration="openski-migration-9-${UUID.randomUUID()}.db"
             try {
                 LocalSessionStore(context,gpsMigration).use { it.writableDatabase.version }
+                // Boot flash is erased as soon as the copy is committed, so a commit must reach the disk: FULL (2), not
+                // the write-ahead log's default of NORMAL.
+                LocalSessionStore(context,gpsMigration).use { store ->
+                    store.writableDatabase.rawQuery("PRAGMA synchronous",null).use { check(it.moveToFirst() && it.getInt(0)==2) { "synchronous=${it.getInt(0)}" } }
+                }
                 val gpsPath=context.getDatabasePath(gpsMigration)
                 SQLiteDatabase.openDatabase(gpsPath.path,null,SQLiteDatabase.OPEN_READWRITE).use { db ->
                     removeVersion10(db)

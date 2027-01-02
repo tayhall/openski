@@ -238,7 +238,7 @@ class SkiDayActivity : Activity() {
             if (day.open) " · open" else "", Snow.Type.BODY, Snow.INK_SOFT), top = 2, bottom = 12)
 
         // Where it went -----------------------------------------------------------------------------------
-        if (data.profile.size > 1) {
+        if (DayMap.mappable(data.track)) {
             val where = Snow.card(this, 18)
             where.add(DayMapView(this, data.track, data.spans, data.ways))
             where.add(t(if (data.ways.isEmpty()) "Your track, north up · orange runs, blue lifts. Choose a resort map to see the pistes." else
