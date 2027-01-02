@@ -80,6 +80,9 @@ object NoLocation : RunLocation {
     override fun stop() = Unit
 }
 
+/** Turns the skier made: both boots watch the same turn, so the busier boot's count, not the two added. */
+fun Map<String, Int>.skierTurns() = values.maxOrNull() ?: 0
+
 data class RunGap(val side: String, val startMs: Long, val endMs: Long)
 data class RunStartInfo(
     val startedAtMs: Long, val demo: Boolean, val target: CoachTarget, val targetLabel: String,

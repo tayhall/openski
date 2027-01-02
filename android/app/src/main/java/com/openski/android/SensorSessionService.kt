@@ -1716,7 +1716,7 @@ class SensorSessionService : Service() {
         return when {
             drillController.active -> "Practice · ${drillController.phase.name.lowercase()} · tap to return"
             runPhase() == RunPhase.RUNNING -> runController.state(System.currentTimeMillis()).let { s ->
-                "Run in progress · %d:%02d · %d turns".format(s.elapsedMs / 60000, s.elapsedMs / 1000 % 60, s.turns.values.sum()) }
+                "Run in progress · %d:%02d · %d turns".format(s.elapsedMs / 60000, s.elapsedMs / 1000 % 60, s.turns.skierTurns()) }
             runPhase() == RunPhase.SAVING -> runController.state(System.currentTimeMillis()).saveProgress.entries
                 .joinToString(" · ", "Saving run data · ") { (side, percent) -> "${if (side == "L") "Left" else "Right"} ${percent ?: 0}%" }
             coachState.running && coachState.paused -> "Coaching paused: earbuds disconnected"

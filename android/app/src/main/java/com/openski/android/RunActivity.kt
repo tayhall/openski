@@ -159,7 +159,7 @@ class RunActivity : Activity() {
 
     private fun updateLive(s: RunState) {
         timerView?.text = clock(s.elapsedMs)
-        turnsView?.text = "${s.turns.values.sum()} turns"
+        turnsView?.text = "${s.turns.skierTurns()} turns"
         verdictView?.text = verdictLine(s)
         progressViews.forEach { (side, view) -> view.text = progressLine(side, s) }
         gpsView?.text = gpsStatus().row()
@@ -327,7 +327,7 @@ class RunActivity : Activity() {
     private fun running(column: LinearLayout, s: RunState) {
         column.add(t("Run in progress", Snow.Type.TITLE, Snow.INK_SOFT))
         timerView = t(clock(s.elapsedMs), Snow.Type.HERO).also { column.add(it, top = 4) }
-        turnsView = t("${s.turns.values.sum()} turns", Snow.Type.DISPLAY).also { column.add(it, top = 4) }
+        turnsView = t("${s.turns.skierTurns()} turns", Snow.Type.DISPLAY).also { column.add(it, top = 4) }
         verdictView = t(verdictLine(s), Snow.Type.BODY).also { column.add(it, top = 12, bottom = 16) }
         s.banner?.let { column.add(t(it, Snow.Type.STRONG), bottom = 16) }
         if (s.message.isNotEmpty()) column.add(t(s.message, Snow.Type.STRONG), bottom = 16)
@@ -358,7 +358,7 @@ class RunActivity : Activity() {
         if (!s.demo) column.add(RecoveryCard(this, service?.lastRunId()), top = 12, bottom = 12)
         if (summary != null) {
             val card = Snow.card(this, 18)
-            card.add(t("${clock(summary.durationMs)} · ${summary.turns.values.sum()} turns", Snow.Type.DISPLAY))
+            card.add(t("${clock(summary.durationMs)} · ${summary.turns.skierTurns()} turns", Snow.Type.DISPLAY))
             card.add(t("Left ${summary.turns["L"] ?: 0}, right ${summary.turns["R"] ?: 0}", Snow.Type.BODY, Snow.INK_SOFT), top = 4)
             card.add(t("▲ ${summary.matched} matched   ▼ ${summary.offTarget} off target   ● ${summary.unclear} close", Snow.Type.STRONG), top = 10)
             if (summary.rawDataCapped) card.add(t("Raw data covers the first 10 minutes only.", Snow.Type.BODY), top = 10)
